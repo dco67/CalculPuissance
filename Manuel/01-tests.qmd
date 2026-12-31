@@ -1,0 +1,164 @@
+# Tests, décisions et erreurs
+
+```{r}
+#| include: false
+source("_common.R")
+mu0 <- 50; mu1 <- 55; sig <- 10; n1 <- 25; et1 <- sig / sqrt(n1)
+zc <- qnorm(0.975); xb <- mu0 + c(-1, 1) * zc * et1
+p_z50 <- puissance(mu0, mu1, sig, n1, 0.05, "bilateral", "z")
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez capable :
+
+- de formuler $H_0$ et $H_1$ pour un test d'une moyenne, bilatéral ou unilatéral;
+- de décrire une règle de décision et sa région de rejet, en unités de la statistique et en unités de la moyenne;
+- de distinguer les deux erreurs possibles et leurs probabilités $\alpha$ et $\beta$;
+- d'expliquer pourquoi la puissance est une probabilité **conditionnelle** à une valeur précise $\mu_1$.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Un test applique une **règle de décision** fixée à l'avance à un échantillon aléatoire. Comme l'échantillon varie d'une étude à l'autre, la décision varie aussi. On décrit donc la règle par ses probabilités : $\alpha$ si $H_0$ est vraie, la puissance $1 - \beta$ si la moyenne vaut $\mu_1$.
+:::
+
+## Une question sur une moyenne
+
+Supposons qu'un test scolaire ait une moyenne de référence de 50 points. Une étude cherche à savoir si, dans une population d'élèves ayant suivi un programme de soutien, la moyenne $\mu$ diffère de 50. On écrit :
+
+$$
+H_0 : \mu = 50 \qquad\text{et}\qquad H_1 : \mu \ne 50.
+$$
+
+L'alternative **bilatérale** accepte une différence dans les deux directions. Une alternative **unilatérale à droite**, $H_1 : \mu > 50$, ne vise qu'une augmentation; une alternative **unilatérale à gauche**, $H_1 : \mu < 50$, une diminution.
+
+Le choix de la direction doit précéder l'examen des données et découler de la question de recherche. Un test unilatéral à droite ne détecte pas une diminution, même importante : il n'a pas été conçu pour cela. Choisir la direction après avoir vu les données revient à doubler, en pratique, le risque d'erreur de type I.
+
+## La moyenne d'échantillon varie
+
+Les élèves de l'étude forment un échantillon de $n$ personnes. Leur moyenne $\bar X$ n'est pas exactement $\mu$ : elle varie d'un échantillon à l'autre. Si les scores ont un écart-type $\sigma$ dans la population et que les observations sont indépendantes, cette variation est mesurée par l'**erreur type** de la moyenne :
+
+$$
+\text{ET}(\bar X) = \frac{\sigma}{\sqrt n}.
+$$
+
+Avec $\sigma = 10$ et $n = 25$, l'erreur type vaut $10/5 = 2$ points. Si les scores sont normaux, $\bar X$ suit une loi normale de moyenne $\mu$ et d'écart-type 2.
+
+## Une règle de décision
+
+Avant la collecte, on fixe une règle. Pour le test $z$ (σ connu), on calcule
+
+$$
+Z = \frac{\bar X - \mu_0}{\sigma/\sqrt n},
+$$
+
+qui suit une loi normale centrée réduite si $H_0$ est vraie. Au seuil $\alpha = 0{,}05$ en bilatéral, on rejette $H_0$ si $|Z| > z_{0{,}975} \approx 1{,}96$. On peut traduire cette règle dans les unités du score : on rejette si
+
+$$
+\bar X < 50 - 1{,}96 \times 2 = `r nbm(xb[1], 2)` \qquad\text{ou}\qquad \bar X > 50 + 1{,}96 \times 2 = `r nbm(xb[2], 2)`.
+$$
+
+Les deux intervalles extérieurs forment la **région de rejet**. Toute moyenne d'échantillon entre `r nb(xb[1], 2)` et `r nb(xb[2], 2)` conduit à ne pas rejeter $H_0$.
+
+## Deux erreurs possibles
+
+La décision peut être juste ou fausse, selon ce qui est vrai dans la population (@tbl-decisions).
+
+| Situation dans la population | Rejet de $H_0$ | Non-rejet de $H_0$ |
+|:--|:--|:--|
+| $\mu = \mu_0$ ($H_0$ vraie) | Erreur de type I, probabilité $\alpha$ | Décision correcte, $1 - \alpha$ |
+| $\mu = \mu_1 \ne \mu_0$ ($H_0$ fausse) | Décision correcte, **puissance** $1 - \beta$ | Erreur de type II, probabilité $\beta$ |
+
+: Les quatre issues d'un test {#tbl-decisions}
+
+- Le seuil $\alpha$ est la probabilité de rejeter $H_0$ **lorsqu'elle est vraie**. Il est choisi par la personne qui fait le test.
+- Pour une moyenne particulière $\mu_1$, $\beta$ est la probabilité de **ne pas rejeter** $H_0$. La **puissance** est $1 - \beta$ : la probabilité de rejeter $H_0$ quand la moyenne vaut $\mu_1$.
+
+@fig-deux-erreurs montre les deux situations sur l'exemple du programme de soutien, avec $\mu_1 = 55$. Dans les deux graphiques, la règle est la même : on rejette si $\bar X$ sort de l'intervalle [`r nb(xb[1], 2)` ; `r nb(xb[2], 2)`].
+
+```{r}
+#| label: fig-deux-erreurs
+#| fig-cap: "Distribution de la moyenne d'échantillon (n = 25, σ = 10) sous H₀ (μ = 50) et sous μ₁ = 55. Les lignes pointillées délimitent la région de rejet du test z bilatéral à 5 %."
+#| fig-height: 4.2
+x <- seq(42, 63, length.out = 800)
+d0 <- dnorm(x, mu0, et1); d1 <- dnorm(x, mu1, et1)
+rej <- x < xb[1] | x > xb[2]
+df <- rbind(data.frame(x, y = d0, loi = "Sous H₀ : μ = 50", zone = ifelse(rej, "α (rejet à tort)", "Non-rejet correct")),
+            data.frame(x, y = d1, loi = "Sous μ₁ = 55", zone = ifelse(rej, "Puissance (rejet correct)", "β (non-rejet à tort)")))
+df$loi <- factor(df$loi, levels = unique(df$loi))
+ggplot(df, aes(x, y)) +
+  geom_area(aes(fill = zone, group = interaction(zone, cumsum(c(0, diff(rej) != 0)))), alpha = 0.55, position = "identity") +
+  geom_line(aes(colour = loi), linewidth = 0.9) +
+  geom_vline(xintercept = xb, linetype = "dashed", colour = "grey35") +
+  facet_wrap(~loi, ncol = 1) +
+  scale_fill_manual(values = c("α (rejet à tort)" = COUL_H0, "Non-rejet correct" = "grey85",
+                               "Puissance (rejet correct)" = COUL_P, "β (non-rejet à tort)" = COUL_B)) +
+  scale_colour_manual(values = c(COUL_H0, COUL_H1), guide = "none") +
+  scale_x_continuous(labels = virgule, breaks = seq(42, 62, 2)) + scale_y_continuous(labels = virgule) +
+  labs(x = "Moyenne de l'échantillon x̄", y = "Densité", fill = NULL)
+```
+
+- **En haut**, $H_0$ est vraie. Les petites aires rouges, au-delà des seuils, totalisent $\alpha = 5$ % : la règle rejette à tort dans 5 % des études.
+- **En bas**, la moyenne vaut 55. La distribution de $\bar X$ est centrée sur 55, avec le même écart-type. L'aire verte, au-delà du seuil de droite, est la puissance : $P(\bar X > `r nbm(xb[2], 2)` \mid \mu = 55)$ ≈ `r pct(p_z50)`. L'aire bleue est $\beta$ ≈ `r pct(1 - p_z50)` : une étude sur trois environ ne détecterait pas l'augmentation de 5 points.
+
+## Une probabilité conditionnelle
+
+La puissance dépend de la valeur de $\mu_1$. L'alternative bilatérale contient toutes les valeurs différentes de 50 : 50,5, 55 ou 60 sont toutes des valeurs de $H_1$, mais leur puissance n'est pas la même. Une différence de 0,5 point serait presque impossible à détecter avec 25 élèves; une différence de 10 points le serait presque toujours. Parler de « la puissance d'une étude » sans préciser la différence visée n'a donc pas de sens.
+
+::: {.callout-note title="Retenir la condition"}
+Une probabilité d'erreur est toujours attachée à une situation : $\alpha$ est évalué **sous la valeur nulle**; $\beta$ et la puissance sont évalués **sous une valeur particulière** de la moyenne, différente de la valeur nulle.
+:::
+
+## Ce que $\alpha$ ne dit pas
+
+Le seuil $\alpha = 0{,}05$ décrit le comportement de la règle **si $H_0$ est vraie** : sur un grand nombre d'études indépendantes réalisées dans ces conditions, environ 5 % rejetteraient $H_0$. Il ne dit pas que 5 % des résultats significatifs sont erronés. Cette dernière proportion dépend aussi de la puissance et de la fréquence des situations où $H_0$ est fausse (chapitre 7).
+
+De même :
+
+- un non-rejet signifie que les données ne conduisent pas au rejet selon la règle choisie. Il ne prouve pas que $H_0$ est vraie;
+- une valeur $p$ n'est ni la probabilité que $H_0$ soit vraie ni la probabilité que le résultat soit dû au hasard. C'est la probabilité, calculée sous $H_0$, d'obtenir une statistique au moins aussi éloignée de la valeur nulle que celle observée.
+
+::: {.callout-warning title="Erreurs fréquentes"}
+- Parler de la puissance d'un test sans préciser la valeur $\mu_1$.
+- Interpréter un non-rejet comme la preuve que $\mu = \mu_0$.
+- Choisir un test unilatéral après avoir vu dans quel sens va la moyenne observée.
+- Confondre $\alpha$ (une probabilité sous $H_0$) et la proportion de résultats significatifs qui sont faux.
+:::
+
+## Laboratoire
+
+1. **(Calcul)** Avec $\mu_0 = 50$, $\sigma = 10$ et $n = 100$, calculez l'erreur type de $\bar X$ et la région de rejet du test $z$ bilatéral à 5 %, en unités du score.
+2. **(Calcul)** Dans l'exemple du chapitre ($n = 25$), quelle serait la région de rejet d'un test unilatéral à droite à 5 % ($z_{0{,}95} \approx 1{,}645$)?
+3. **(Réflexion)** Une chercheuse obtient $\bar x = 53$ avec $n = 25$. Rejette-t-elle $H_0$ en bilatéral? Peut-elle conclure que le programme n'a aucun effet?
+4. **(App)** Dans l'onglet **Introduction**, retrouvez le tableau des quatre issues. Dans quelle case se trouve la puissance?
+
+::: {.callout-tip collapse="true" title="Réponses du laboratoire"}
+1. $\text{ET} = 10/10 = 1$. On rejette si $\bar X < 50 - 1{,}96 = 48{,}04$ ou $\bar X > 51{,}96$.
+2. On rejette si $\bar X > 50 + 1{,}645 \times 2 = 53{,}29$.
+3. Non : 53 est entre `r nb(xb[1], 2)` et `r nb(xb[2], 2)`. Elle ne peut pas conclure à l'absence d'effet : une moyenne de 53 est compatible avec un effet nul, mais aussi avec des effets de plusieurs points. Avec 25 élèves, la puissance pour un effet de 5 points n'est que d'environ `r pct(p_z50, 0)`.
+4. Dans la ligne « H₀ fausse », colonne « Rejet de H₀ » : c'est la décision correcte lorsque la moyenne vaut μ₁.
+:::
+
+::: {.callout-important title="À retenir"}
+- La moyenne d'échantillon varie, avec une erreur type $\sigma/\sqrt n$; c'est ce qui rend les erreurs de décision possibles.
+- $\alpha$ = probabilité de rejeter si $H_0$ est vraie; $\beta$ = probabilité de ne pas rejeter si $\mu = \mu_1$; puissance $= 1 - \beta$.
+- La puissance n'a de sens que pour une valeur précise de $\mu_1$.
+- La direction d'un test unilatéral se fixe avant la collecte.
+:::
+
+## Quiz
+
+1. La puissance est la probabilité :
+   a) que $H_0$ soit fausse; b) de rejeter $H_0$ lorsque $\mu = \mu_1$; c) de ne pas commettre d'erreur de type I.
+2. Si $\sigma = 12$ et $n = 36$, l'erreur type de $\bar X$ vaut :
+   a) 2; b) 3; c) 1/3.
+3. Un non-rejet de $H_0$ prouve que :
+   a) $\mu = \mu_0$; b) l'effet est petit; c) rien de tel : les données ne suffisent pas à rejeter $H_0$ selon la règle.
+4. Une erreur de type II consiste à :
+   a) rejeter une $H_0$ vraie; b) ne pas rejeter une $H_0$ fausse.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.**
+2. **a.** $12/\sqrt{36} = 2$.
+3. **c.**
+4. **b.**
+:::

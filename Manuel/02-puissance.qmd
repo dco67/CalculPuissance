@@ -1,0 +1,208 @@
+# La puissance et ses déterminants
+
+```{r}
+#| include: false
+source("_common.R")
+pz <- function(d, n, alpha = 0.05, alt = "bilateral") puissance(0, d, 1, n, alpha, alt, "z")
+pt_ <- function(d, n, alpha = 0.05, alt = "bilateral") puissance(0, d, 1, n, alpha, alt, "t")
+lam <- 0.5 * sqrt(25); zc <- qnorm(0.975)
+p_droite <- pnorm(lam - zc); p_gauche <- pnorm(-lam - zc)
+p_uni <- pz(0.5, 25, 0.05, "droite")
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez capable :
+
+- d'écrire et d'appliquer la formule de la puissance du test $z$;
+- d'expliquer le rôle du paramètre de non-centralité $\lambda = d\sqrt n$;
+- de prévoir l'effet de $n$, de $\Delta$, de $\sigma$, de $\alpha$ et de la direction du test sur la puissance;
+- d'expliquer pourquoi il faut quadrupler $n$ pour doubler la précision.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Tout se ramène à une seule question : **à combien d'erreurs types de $\mu_0$ se trouve la moyenne réelle?** Ce nombre, $\lambda = \Delta/(\sigma/\sqrt n)$, détermine à lui seul la puissance pour un seuil donné. On l'augmente en visant une différence plus grande, en réduisant la variabilité ou en augmentant $n$, mais seulement comme $\sqrt n$.
+:::
+
+## De la différence à la non-centralité
+
+Trois quantités décrivent la différence que l'on veut détecter :
+
+- la **différence brute** $\Delta = \mu_1 - \mu_0$, dans les unités de la mesure (par exemple 5 points);
+- l'**effet standardisé** $d = \Delta/\sigma$, qui exprime la différence en écarts-types des observations (5/10 = 0,5);
+- le **paramètre de non-centralité** $\lambda = \Delta/(\sigma/\sqrt n) = d\sqrt n$, qui l'exprime en **erreurs types de la moyenne**.
+
+Avec $d = 0{,}5$ et $n = 25$, $\lambda = 0{,}5 \times 5 = 2{,}5$ : la moyenne réelle est à 2,5 erreurs types de la valeur nulle. C'est $\lambda$, et non $d$ seul, qui gouverne la puissance.
+
+## La formule de la puissance du test $z$
+
+Sous $\mu_1$, la statistique $Z = (\bar X - \mu_0)/(\sigma/\sqrt n)$ n'est plus centrée en 0 : elle suit une loi normale de moyenne $\lambda$ et d'écart-type 1. Pour un test bilatéral, on rejette si $Z < -z_{1-\alpha/2}$ ou $Z > z_{1-\alpha/2}$. La puissance est la probabilité de ces deux événements sous $\mu_1$ :
+
+$$
+1 - \beta = \underbrace{\Phi\!\left(\lambda - z_{1-\alpha/2}\right)}_{\text{queue du côté de l'effet}} + \underbrace{\Phi\!\left(-\lambda - z_{1-\alpha/2}\right)}_{\text{queue opposée}},
+$$
+
+où $\Phi$ est la fonction de répartition de la loi normale centrée réduite.
+
+**Exemple.** Avec $\lambda = 2{,}5$ et $z_{0{,}975} = 1{,}96$ :
+
+$$
+1 - \beta = \Phi(2{,}5 - 1{,}96) + \Phi(-2{,}5 - 1{,}96) = \Phi(0{,}54) + \Phi(-4{,}46) = `r nbm(p_droite, 4)` + `r tex_sci(p_gauche)`.
+$$
+
+La puissance du test $z$ vaut donc `r pct(fr_z)`. La queue opposée est négligeable dès que $\lambda$ dépasse 1 : elle ne compte vraiment que pour de très petits effets. Pour le test $t$, le calcul est semblable, mais utilise la loi $t$ non centrale (chapitre 3) : `r pct(fr_p)` dans le scénario fil rouge.
+
+Pour un test **unilatéral à droite**, il n'y a qu'une queue, et le seuil est $z_{1-\alpha}$ au lieu de $z_{1-\alpha/2}$ :
+
+$$
+1 - \beta = \Phi\!\left(\lambda - z_{1-\alpha}\right).
+$$
+
+## L'effet de chaque déterminant
+
+@tbl-determinants résume l'effet de chaque paramètre, les autres étant fixés, pour un effet situé dans la direction du test.
+
+| On augmente… | Effet sur $\lambda$ | Effet sur la puissance |
+|:--|:--|:--|
+| la taille $n$ | $\lambda$ croît comme $\sqrt n$ | augmente |
+| la différence $\lvert\Delta\rvert$ | $\lambda$ croît proportionnellement | augmente |
+| l'écart-type $\sigma$ | $\lambda$ diminue | diminue |
+| le seuil $\alpha$ | aucun ($\lambda$ inchangé), mais le seuil critique baisse | augmente, avec plus d'erreurs de type I |
+| passage du bilatéral à l'unilatéral (bonne direction) | aucun, mais le seuil critique baisse | augmente |
+
+: Les déterminants de la puissance {#tbl-determinants}
+
+### La taille de l'échantillon et la loi de la racine carrée
+
+@fig-courbes montre la puissance du test $t$ bilatéral selon $n$, pour trois effets standardisés. Le @tbl-puissance-dn en donne quelques valeurs.
+
+```{r}
+#| label: fig-courbes
+#| fig-cap: "Puissance du test t bilatéral à 5 % selon la taille de l'échantillon, pour trois effets standardisés. La ligne pointillée marque 80 %."
+#| fig-height: 4
+nn <- 2:250
+dc <- do.call(rbind, lapply(c(0.2, 0.5, 0.8), function(d) data.frame(n = nn, p = sapply(nn, function(k) pt_(d, k)), d = paste0("d = ", virgule(d)))))
+ggplot(dc, aes(n, p, colour = d)) +
+  geom_hline(yintercept = 0.8, linetype = "dashed", colour = "grey45") +
+  geom_line(linewidth = 1) +
+  scale_y_continuous(labels = pourcent, limits = c(0, 1)) +
+  scale_colour_manual(values = c("#e67e22", COUL_H1, "#2c3e50")) +
+  labs(x = "Taille de l'échantillon n", y = "Puissance", colour = "Effet standardisé")
+```
+
+```{r}
+#| label: tbl-puissance-dn
+#| tbl-cap: "Puissance du test t bilatéral à 5 % selon d et n"
+ns <- c(10, 25, 50, 100, 200)
+tab <- do.call(rbind, lapply(c(0.2, 0.5, 0.8), function(d) data.frame(`d` = virgule(d), t(sapply(ns, function(k) pct(pt_(d, k), 1))), check.names = FALSE)))
+names(tab) <- c("d", paste("n =", ns))
+knitr::kable(tab, align = "lrrrrr")
+```
+
+Trois constats :
+
+- aucune taille n'est « suffisante » dans l'absolu : 25 observations donnent `r pct(pt_(0.8, 25))` de puissance pour $d = 0{,}8$, mais seulement `r pct(pt_(0.2, 25))` pour $d = 0{,}2$;
+- la croissance est d'abord rapide, puis ralentit : la courbe s'aplatit près de 100 %;
+- comme $\lambda = d\sqrt n$, **diviser l'effet par 2 oblige à multiplier $n$ par 4** pour garder la même puissance. Pour 80 % de puissance, il faut `r taille(0, 0.5, 1, 0.05, 0.8, "bilateral", "t")$n` observations avec $d = 0{,}5$, et `r taille(0, 0.25, 1, 0.05, 0.8, "bilateral", "t")$n` avec $d = 0{,}25$.
+
+### La différence et la variabilité
+
+Seul le rapport $\Delta/\sigma$ compte. Un programme qui augmente un score de 5 points est facile à détecter si les scores sont homogènes ($\sigma = 5$, $d = 1$), difficile s'ils varient beaucoup ($\sigma = 20$, $d = 0{,}25$). Réduire $\sigma$ (mesures plus fiables, population plus homogène, conditions mieux contrôlées) augmente la puissance autant qu'augmenter la différence. L'importance pratique de la différence, elle, se juge dans les unités d'origine : $d$ sert à la comparer au bruit, pas à dire si elle compte.
+
+Les repères de @cohen1988 (petit effet $d = 0{,}2$, moyen $0{,}5$, grand $0{,}8$) sont utiles pour s'orienter, mais ne remplacent pas une réflexion sur la différence pertinente dans le domaine étudié [@lenth2001].
+
+### Le seuil $\alpha$ : un compromis
+
+Augmenter $\alpha$ abaisse le seuil critique et augmente la puissance, mais augmente du même coup la probabilité de rejeter à tort. @fig-alpha-beta montre ce compromis pour le scénario fil rouge : à $n$ fixé, réduire $\alpha$ fait croître $\beta$.
+
+```{r}
+#| label: fig-alpha-beta
+#| fig-cap: "Compromis entre α et β (test t bilatéral, d = 0,5, n = 25). Réduire le risque d'erreur de type I augmente le risque d'erreur de type II."
+#| fig-height: 3.6
+aa <- seq(0.001, 0.2, length.out = 200)
+ggplot(data.frame(a = aa, b = 1 - sapply(aa, function(a) pt_(0.5, 25, a))), aes(a, b)) +
+  geom_line(colour = COUL_B, linewidth = 1.1) +
+  geom_point(data = data.frame(a = c(0.01, 0.05, 0.1), b = 1 - sapply(c(0.01, 0.05, 0.1), function(a) pt_(0.5, 25, a))), colour = COUL_H0, size = 2.5) +
+  scale_x_continuous(labels = virgule) + scale_y_continuous(labels = pourcent, limits = c(0, 1)) +
+  labs(x = "Seuil α (risque d'erreur de type I)", y = "β (risque d'erreur de type II)")
+```
+
+Avec $n = 25$, $\beta$ passe de `r pct(1 - pt_(0.5, 25, 0.1))` à $\alpha = 0{,}10$, à `r pct(1 - pt_(0.5, 25, 0.05))` à $\alpha = 0{,}05$ et à `r pct(1 - pt_(0.5, 25, 0.01))` à $\alpha = 0{,}01$. Le seul moyen de réduire **les deux** risques à la fois est d'augmenter $n$ (ou de réduire $\sigma$). Le choix de $\alpha$ doit se justifier par les conséquences des deux erreurs, et non par la recherche de puissance.
+
+### La direction du test
+
+Un test unilatéral concentre tout $\alpha$ dans une seule queue. Si l'effet va dans la direction prévue, il est plus puissant : `r pct(p_uni)` au lieu de `r pct(fr_z)` pour le test $z$ avec $d = 0{,}5$ et $n = 25$. Mais si l'effet va dans l'autre sens, la probabilité de rejet tombe sous $\alpha$ et **diminue** quand $n$ augmente (@fig-direction) : davantage de données rendent plus évidente une différence que la règle n'a pas été conçue pour détecter.
+
+```{r}
+#| label: fig-direction
+#| fig-cap: "Probabilité de rejet selon la différence, pour le test z bilatéral et le test z unilatéral à droite (n = 25, σ = 1, α = 0,05)."
+#| fig-height: 3.8
+dd <- seq(-1, 1, length.out = 301)
+df <- rbind(data.frame(d = dd, p = sapply(dd, function(x) pz(x, 25, 0.05, "bilateral")), test = "Bilatéral"),
+            data.frame(d = dd, p = sapply(dd, function(x) pz(x, 25, 0.05, "droite")), test = "Unilatéral à droite"))
+ggplot(df, aes(d, p, colour = test)) +
+  geom_hline(yintercept = 0.05, linetype = "dotted", colour = COUL_H0) +
+  geom_line(linewidth = 1.1) +
+  scale_colour_manual(values = c(COUL_H1, "#e67e22")) +
+  scale_x_continuous(labels = virgule) + scale_y_continuous(labels = pourcent) +
+  labs(x = "Différence μ₁ − μ₀", y = "Probabilité de rejeter H₀", colour = NULL)
+```
+
+En $\Delta = 0$, les deux courbes valent $\alpha$ : c'est la probabilité de rejet sous $H_0$, quelle que soit la taille. Il s'agit alors d'erreurs de type I, et non de la détection d'une différence réelle.
+
+::: {.callout-note title="🖥️ Dans l'application"}
+Onglet **Explorer et planifier** › **Explorer la puissance**. Le menu **Faire varier** trace la puissance selon $n$, la différence, $\alpha$ ou $\sigma$, les autres paramètres restant fixes. Le point rouge marque le scénario courant, et une ligne pointillée rouge rappelle le niveau $\alpha$. Le chapitre 4 décrit cet onglet en détail.
+:::
+
+::: {.callout-warning title="Erreurs fréquentes"}
+- Croire qu'une taille d'échantillon est « assez grande » sans préciser l'effet visé.
+- Oublier que la puissance croît comme $\sqrt n$ : doubler $n$ ne double pas la puissance.
+- Augmenter $\alpha$ pour gagner de la puissance sans en justifier le coût.
+- Choisir un test unilatéral pour sa puissance, sans raison préalable sur la direction.
+:::
+
+::: {.callout-note title="🖥️ Pour expérimenter : Puissance visuelle"}
+L'application [Puissance visuelle](https://shiny.dcstats.org/Puissance/){target="_blank"} dessine les deux distributions de la moyenne, sous $H_0$ et sous $H_1$, et colorie $\alpha$ en rouge, $\beta$ en bleu et la puissance en vert. Les réglages de départ sont ceux de l'exemple de ce chapitre : une différence de 0,5, $\sigma = 1$, $n = 25$, $\alpha = 0{,}05$ et un test unilatéral. Le tableau affiche une puissance de 0,804.
+
+Passez au test bilatéral : la zone rouge se partage entre les deux queues et la puissance descend à 0,705. Augmentez ensuite $n$ : les courbes deviennent plus étroites et se recouvrent moins.
+:::
+
+## Laboratoire
+
+1. **(Calcul)** Avec la formule du test $z$, calculez la puissance pour $d = 0{,}5$ et $n = 100$ en bilatéral à 5 % (on peut négliger la queue opposée).
+2. **(Calcul)** Pour un test $z$ unilatéral à droite à 5 % ($z_{0{,}95} = 1{,}645$), quelle valeur de $\lambda$ donne une puissance de 80 % ($z_{0{,}80} = 0{,}842$)? Quelle taille faut-il si $d = 0{,}5$?
+3. **(App)** Dans **Explorer la puissance**, avec le scénario fil rouge, faites varier $\sigma$. Que se passe-t-il quand $\sigma$ double?
+4. **(App)** Choisissez l'alternative à droite et faites varier la différence. Où la courbe vaut-elle $\alpha$? Que vaut-elle pour $\Delta = -0{,}5$?
+5. **(Réflexion)** Un collègue propose de passer à $\alpha = 0{,}10$ pour « gagner de la puissance ». Que lui répondez-vous?
+
+::: {.callout-tip collapse="true" title="Réponses du laboratoire"}
+1. $\lambda = 0{,}5 \times 10 = 5$; puissance $\approx \Phi(5 - 1{,}96) = \Phi(3{,}04) \approx 0{,}999$. Le moteur donne `r pct(pz(0.5, 100), 2)`.
+2. Il faut $\lambda - 1{,}645 = 0{,}842$, soit $\lambda = 2{,}487$. Avec $d = 0{,}5$, $\sqrt n = 4{,}97$, donc $n \approx 24{,}7$, soit 25.
+3. Doubler $\sigma$ divise $d$ et $\lambda$ par 2 : la puissance chute à `r pct(puissance(0, 0.5, 2, 25, 0.05, "bilateral", "t"))`.
+4. Elle vaut $\alpha = 5$ % en $\Delta = 0$. Pour $\Delta = -0{,}5$, la probabilité de rejet est presque nulle (`r gsub(" ", " ", fmt_prob(puissance(0, -0.5, 1, 25, 0.05, "droite", "t")))`).
+5. Que la puissance augmenterait (`r pct(pt_(0.5, 25, 0.1))` au lieu de `r pct(fr_p)`), mais que le risque de rejeter à tort doublerait. Si la puissance est insuffisante, il vaut mieux augmenter $n$ ou réduire la variabilité; $\alpha$ se choisit selon les conséquences des erreurs.
+:::
+
+::: {.callout-important title="À retenir"}
+- La puissance dépend de $\lambda = d\sqrt n$ et du seuil critique.
+- Test $z$ bilatéral : $1 - \beta = \Phi(\lambda - z_{1-\alpha/2}) + \Phi(-\lambda - z_{1-\alpha/2})$.
+- Pour une même puissance, diviser l'effet par 2 exige de multiplier $n$ par 4.
+- Augmenter $\alpha$ ou passer à l'unilatéral augmente la puissance, mais à un coût qu'il faut justifier.
+:::
+
+## Quiz
+
+1. Avec $d = 0{,}4$ et $n = 36$, $\lambda$ vaut :
+   a) 0,4; b) 2,4; c) 14,4.
+2. Pour garder la même puissance quand l'effet est divisé par 3, il faut multiplier $n$ par :
+   a) 3; b) 6; c) 9.
+3. Quand $\sigma$ augmente, la puissance :
+   a) augmente; b) diminue; c) ne change pas.
+4. Sous $H_0$ ($\Delta = 0$), la probabilité de rejet vaut :
+   a) 0; b) $\alpha$; c) la puissance.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.** $0{,}4 \times 6 = 2{,}4$.
+2. **c.**
+3. **b.**
+4. **b.**
+:::

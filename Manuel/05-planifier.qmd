@@ -1,0 +1,179 @@
+# Planifier un échantillon
+
+```{r}
+#| include: false
+source("_common.R")
+p33 <- puissance(0, 0.5, 1, 33, 0.05, "bilateral", "t")
+p34 <- puissance(0, 0.5, 1, 34, 0.05, "bilateral", "t")
+napp <- taille_approx(0.5, 0.05, 0.8, "bilateral")
+sens <- list(depart = c(0.5, 1), diff = c(0.4, 1), sigma = c(0.5, 1.2), deux = c(0.4, 1.2))
+sens_p <- sapply(sens, function(v) puissance(0, v[1], v[2], 34, 0.05, "bilateral", "t"))
+sens_n <- sapply(sens, function(v) taille(0, v[1], v[2], 0.05, 0.8, "bilateral", "t")$n)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez capable :
+
+- de calculer la taille minimale qui atteint une puissance visée, et d'expliquer pourquoi elle est entière;
+- de vérifier un calcul de taille par l'approximation normale;
+- de choisir de façon défendable la différence, l'écart-type et la puissance visée;
+- de mener une analyse de sensibilité et d'ajuster la taille pour les pertes;
+- de rédiger la justification d'une taille d'échantillon.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Planifier, c'est répondre à une question précise : **quelle est la plus petite taille qui donne une probabilité suffisante de détecter la plus petite différence qui compte?** La réponse n'est jamais meilleure que les hypothèses qui la nourrissent, surtout l'écart-type anticipé. Une bonne planification examine donc plusieurs scénarios plutôt qu'un seul nombre.
+:::
+
+## La question et sa réponse
+
+Pour le scénario fil rouge (test $t$ bilatéral, $d = 0{,}5$, $\alpha = 0{,}05$) et une puissance visée de 80 %, la taille minimale est **`r fr_nt$n`**. Avec 33 observations, la puissance serait de `r pct(p33, 2)` : juste sous la cible. Avec 34, elle est de `r pct(p34, 2)` : juste au-dessus. Comme $n$ est un nombre entier d'observations, la puissance atteinte dépasse toujours un peu la cible. L'application affiche ces deux valeurs pour rendre l'arrondi transparent (@fig-app-plan).
+
+![Le résultat de la planification pour le scénario fil rouge](images/app-plan.png){#fig-app-plan width="62%"}
+
+::: {.callout-note title="🖥️ Dans l'application"}
+Onglet **Explorer et planifier** › **Planifier un échantillon**. Le curseur **Puissance visée** va de 50 % à 99 %. Le champ **Pertes anticipées (%)** calcule le nombre de personnes à recruter. Les autres paramètres viennent de la barre latérale. Le volet repliable **Comment choisir les valeurs de planification?** résume les conseils de ce chapitre.
+:::
+
+### Comment l'application trouve la taille
+
+La puissance croît avec $n$ dès que l'effet va dans la direction du test. L'application cherche donc la taille minimale en deux temps :
+
+1. elle **double** $n$ (4, 8, 16, 32, 64…) jusqu'à dépasser la cible;
+2. elle **coupe en deux** l'intervalle obtenu (recherche dichotomique) jusqu'à trouver le plus petit entier qui atteint la cible.
+
+La recherche est limitée à 1 000 000 d'observations. Si l'effet est nul, ou s'il va dans la direction opposée à un test unilatéral, la puissance ne dépasse jamais $\alpha$ : l'application indique alors que la cible ne peut pas être atteinte.
+
+La courbe à droite de l'onglet (@fig-app-plan-courbe) montre la puissance selon $n$, la cible (ligne rouge), la taille actuelle (point orange) et la taille minimale (point et ligne verts).
+
+![Puissance selon la taille : cible, taille actuelle et taille minimale](images/app-plan-courbe.png){#fig-app-plan-courbe width="70%"}
+
+## Vérifier par l'approximation normale
+
+Pour le test $z$, si l'on néglige la queue opposée, la puissance vaut $\Phi(d\sqrt n - z_{1-\alpha/2})$. L'égaler à la cible $1 - \beta$ donne $d\sqrt n - z_{1-\alpha/2} = z_{1-\beta}$, d'où la formule classique :
+
+$$
+n \approx \left(\frac{z_{1-\alpha/2} + z_{1-\beta}}{d}\right)^2.
+$$
+
+Pour $d = 0{,}5$, $\alpha = 0{,}05$ et 80 % : $n \approx ((1{,}960 + 0{,}842)/0{,}5)^2 = `r nbm(napp, 2)`$, soit **32** après arrondi vers le haut. C'est exactement la taille du test $z$. Le test $t$ en demande `r fr_nt$n`, deux de plus (chapitre 3). L'application affiche ce calcul dans le volet **Vérification par l'approximation normale**. En unilatéral, on remplace $z_{1-\alpha/2}$ par $z_{1-\alpha}$.
+
+La formule montre d'un coup d'œil l'effet de chaque choix : la taille est **inversement proportionnelle au carré de l'effet**, et elle croît avec les quantiles associés à $\alpha$ et à la puissance visée.
+
+```{r}
+#| label: fig-taille-d
+#| fig-cap: "Taille minimale du test t bilatéral à 5 % selon l'effet standardisé, pour trois puissances visées (échelle logarithmique)."
+#| fig-height: 3.8
+dd <- seq(0.15, 1.5, by = 0.01)
+df <- do.call(rbind, lapply(c(0.8, 0.9, 0.95), function(cb) data.frame(d = dd, n = sapply(dd, function(x) taille(0, x, 1, 0.05, cb, "bilateral", "t")$n), cible = pourcent(cb))))
+ggplot(df, aes(d, n, colour = cible)) + geom_step(linewidth = 1) +
+  scale_y_log10(labels = function(b) format(round(b), big.mark = " "), breaks = c(5, 10, 20, 50, 100, 200, 500)) +
+  scale_x_continuous(labels = virgule, breaks = seq(0.2, 1.4, 0.2)) +
+  scale_colour_manual(values = c("#e67e22", COUL_H1, "#2c3e50")) +
+  labs(x = "Effet standardisé d", y = "Taille minimale n", colour = "Puissance visée")
+```
+
+## Choisir les valeurs de planification
+
+### La différence
+
+Choisissez, si possible, la **plus petite différence qui aurait une importance** pratique, clinique ou scientifique : celle qu'on regretterait de manquer. Une différence plausible n'est pas nécessairement une différence importante. Les résultats antérieurs peuvent éclairer le choix, mais avec prudence : une petite étude pilote donne une estimation incertaine, et les effets publiés sont souvent surestimés parce que seuls les résultats significatifs sont retenus (chapitre 6) [@button2013].
+
+### L'écart-type
+
+L'écart-type peut provenir d'études comparables, de données antérieures ou d'une étude pilote. Son incertitude compte beaucoup : la taille requise est proportionnelle à $\sigma^2$. Si l'écart-type réel dépasse de 20 % la valeur anticipée, la taille requise augmente de 44 % ($1{,}2^2 = 1{,}44$). Une étude pilote de 10 personnes donne un intervalle de confiance très large pour $\sigma$ : il est prudent de planifier avec une valeur plus grande que l'estimation ponctuelle [@lenth2001].
+
+### La puissance visée
+
+Les cibles de 80 % et 90 % sont fréquentes [@cohen1988], mais elles ne sont pas des normes. Le choix dépend des conséquences d'une différence non détectée, des coûts et des ressources. Passer de 80 % à 90 % demande environ un tiers d'observations de plus : `r taille(0, 0.5, 1, 0.05, 0.9, "bilateral", "t")$n` au lieu de `r fr_nt$n` pour $d = 0{,}5$.
+
+## L'analyse de sensibilité
+
+Le tableau **Sensibilité aux hypothèses** conserve la taille calculée, puis modifie les hypothèses : différence réduite de 20 %, écart-type augmenté de 20 %, puis les deux à la fois (@fig-app-tableaux). Il répond à une question simple : *si mes hypothèses étaient trop optimistes, quelle puissance obtiendrais-je avec la taille prévue?*
+
+![Les tableaux de comparaison z–t et de sensibilité](images/app-plan-tableaux.png){#fig-app-tableaux width="100%"}
+
+```{r}
+#| label: tbl-sensibilite
+#| tbl-cap: "Sensibilité de la planification (test t bilatéral, 5 %, cible 80 %, n = 34)"
+knitr::kable(data.frame(
+  Scénario = c("Hypothèses de départ", "Différence réduite de 20 %", "Écart-type augmenté de 20 %", "Les deux à la fois"),
+  d = vapply(sens, function(v) fmt_n(v[1] / v[2]), ""),
+  `Puissance à n = 34` = vapply(sens_p, pct, ""),
+  `Taille requise pour 80 %` = sens_n, check.names = FALSE), align = "lccc", row.names = FALSE)
+```
+
+Deux leçons ressortent du @tbl-sensibilite. D'abord, la puissance chute vite : avec les deux hypothèses à la fois trop optimistes, elle tombe à `r pct(sens_p[["deux"]])`. Ensuite, la taille nécessaire varie beaucoup : de `r sens_n[["depart"]]` à `r sens_n[["deux"]]` selon le scénario.
+
+Une stratégie consiste à documenter trois scénarios, **optimiste**, **central** et **prudent**, et à comparer leurs tailles requises. Cette comparaison met en évidence le compromis entre les ressources et le risque de manquer un effet jugé important. Ces scénarios modifient une hypothèse à la fois : ils ne représentent pas une distribution complète de l'incertitude sur les paramètres.
+
+## Des observations analysables au recrutement
+
+La taille calculée est un nombre d'**observations exploitables**. Si l'on prévoit des abandons ou des données manquantes, il faut recruter davantage. Avec un taux de pertes $r$, un ajustement simple donne
+
+$$
+n_{\text{recrutement}} = \left\lceil \frac{n}{1 - r} \right\rceil.
+$$
+
+Pour 34 observations analysables et 10 % de pertes : $34/0{,}9 = 37{,}78$, soit **38 personnes** (@fig-app-pertes).
+
+![Le nombre de personnes à recruter avec 10 % de pertes anticipées](images/app-plan-pertes.png){#fig-app-pertes width="62%"}
+
+Ce calcul ajuste seulement le **nombre** de dossiers exploitables. Il ne corrige ni une perte sélective (si les personnes perdues diffèrent des autres), ni une dépendance entre observations. Un échantillonnage en grappes, des mesures répétées ou un autre plan exigent une méthode de calcul adaptée.
+
+## Rédiger la justification
+
+Un protocole ou un article devrait permettre à un lecteur de refaire le calcul. Un paragraphe type :
+
+> « La taille de l'échantillon a été déterminée pour un test $t$ bilatéral d'une moyenne au seuil de 5 %. Nous visons à détecter une différence de 5 points par rapport à la moyenne de référence de 50, que nous jugeons la plus petite différence pertinente. L'écart-type anticipé, 10 points, provient d'une étude antérieure dans une population comparable. Avec ces valeurs ($d = 0{,}5$), 34 participants donnent une puissance de `r pct(p34)`. En prévoyant 10 % de pertes, nous recruterons 38 participants. Si l'écart-type atteignait 12 points, la puissance serait de `r pct(sens_p[["sigma"]])`. »
+
+Ce paragraphe nomme le test, $\alpha$, la direction, la différence et sa justification, l'écart-type et sa source, la puissance, la taille, l'ajustement pour les pertes et une analyse de sensibilité.
+
+::: {.callout-warning title="Erreurs fréquentes"}
+- Choisir la différence d'après l'effet observé dans une petite étude pilote, souvent surestimé.
+- Traiter l'écart-type anticipé comme une valeur certaine.
+- Oublier d'ajuster pour les pertes, ou croire que cet ajustement corrige un biais.
+- Présenter une seule taille, sans analyse de sensibilité.
+- Planifier avec le test $z$ une étude qui sera analysée avec le test $t$.
+:::
+
+## Laboratoire
+
+1. **(App)** Pour le scénario fil rouge, trouvez la taille minimale pour 90 % de puissance. Combien d'observations de plus qu'à 80 %?
+2. **(Calcul)** Avec la formule approchée, estimez la taille du test $z$ unilatéral à 5 % pour $d = 0{,}4$ et 80 % ($z_{0{,}95} = 1{,}645$, $z_{0{,}80} = 0{,}842$).
+3. **(App)** Une étude nécessite 90 observations analysables, et l'on anticipe 15 % de pertes. Combien faut-il recruter?
+4. **(App)** Avec le scénario **Petit effet** ($d = 0{,}2$), comparez les tailles des tests $z$ et $t$. L'écart est-il le même que pour $d = 0{,}5$?
+5. **(Réflexion)** Une étude pilote de 12 personnes a donné une différence de 6 points avec $s = 8$. Pourquoi serait-il risqué de planifier l'étude principale avec $\Delta = 6$ et $\sigma = 8$?
+
+::: {.callout-tip collapse="true" title="Réponses du laboratoire"}
+1. `r taille(0, 0.5, 1, 0.05, 0.9, "bilateral", "t")$n`, soit `r taille(0, 0.5, 1, 0.05, 0.9, "bilateral", "t")$n - fr_nt$n` de plus.
+2. $((1{,}645 + 0{,}842)/0{,}4)^2 = 38{,}7$, soit 39. La recherche exacte du test $z$ donne `r taille(0, 0.4, 1, 0.05, 0.8, "droite", "z")$n`.
+3. $90/0{,}85 = 105{,}88$, soit `r recrutement(90, 0.15)` personnes.
+4. Test $z$ : `r taille(0, 0.2, 1, 0.05, 0.8, "bilateral", "z")$n`; test $t$ : `r taille(0, 0.2, 1, 0.05, 0.8, "bilateral", "t")$n`. L'écart est le même, environ deux observations, mais il pèse beaucoup moins en proportion.
+5. Parce qu'avec 12 personnes, la différence et l'écart-type sont estimés très imprécisément. Une différence observée dans une petite étude est souvent surestimée, et l'écart-type peut être sous-estimé. Il vaut mieux partir de la plus petite différence pertinente et d'un écart-type prudent, puis examiner plusieurs scénarios.
+:::
+
+::: {.callout-important title="À retenir"}
+- La taille minimale est le plus petit entier qui atteint la puissance visée; la puissance atteinte dépasse donc un peu la cible.
+- Approximation : $n \approx ((z_{1-\alpha/2} + z_{1-\beta})/d)^2$; le test $t$ demande environ deux observations de plus.
+- La taille est proportionnelle à $1/d^2$ : les hypothèses sur $\Delta$ et $\sigma$ pèsent lourd.
+- Une bonne planification comprend une analyse de sensibilité, un ajustement pour les pertes et une justification écrite.
+:::
+
+## Quiz
+
+1. Si la différence visée est divisée par 2, la taille requise est multipliée par environ :
+   a) 2; b) 4; c) 8.
+2. Avec 34 observations analysables et 15 % de pertes, on recrute :
+   a) 39; b) 40; c) 41.
+3. L'ajustement pour les pertes corrige :
+   a) le nombre de dossiers exploitables; b) le biais dû aux pertes sélectives.
+4. Pourquoi l'application affiche-t-elle la puissance à $n - 1$?
+   a) Pour montrer que la cible n'est pas atteinte à la taille juste inférieure; b) par erreur.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.**
+2. **b.** $34/0{,}85 = 40$.
+3. **a.**
+4. **a.**
+:::

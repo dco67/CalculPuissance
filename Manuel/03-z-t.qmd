@@ -1,0 +1,181 @@
+# Tests $z$ et $t$ d'une moyenne
+
+```{r}
+#| include: false
+source("_common.R")
+crit <- function(n) c(z = qnorm(0.975), t = qt(0.975, n - 1))
+moy_nct <- function(lambda, df) lambda * sqrt(df / 2) * exp(lgamma((df - 1) / 2) - lgamma(df / 2))
+lam <- 0.5 * sqrt(25)
+p_pil34 <- puissance(50, 55, 10, 34, 0.05, "bilateral", "t")
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez capable :
+
+- d'écrire les statistiques $Z$ et $T$ et leurs lois sous $H_0$;
+- d'expliquer ce qu'est la loi $t$ **non centrale** et pourquoi elle sert au calcul de la puissance du test $t$;
+- d'expliquer pourquoi le test $t$ demande un peu plus d'observations que le test $z$;
+- de justifier le choix d'un écart-type anticipé pour planifier un test $t$.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Le test $t$ paie le prix de ne pas connaître $\sigma$ : il l'estime par $S$, ce qui ajoute du bruit à la statistique. Ses seuils critiques sont plus éloignés de zéro, surtout pour un petit échantillon. La puissance s'en trouve légèrement réduite. Il faut en général une ou deux observations de plus que pour le test $z$ pour atteindre la même puissance.
+:::
+
+## Deux statistiques
+
+Pour tester $H_0 : \mu = \mu_0$ à partir de $n$ observations indépendantes :
+
+- le **test $z$** suppose $\sigma$ connu et utilise
+$$
+Z = \frac{\bar X - \mu_0}{\sigma/\sqrt n}.
+$$
+Si les observations sont normales, $Z$ suit une loi normale centrée réduite sous $H_0$;
+- le **test $t$** remplace $\sigma$ par l'écart-type de l'échantillon $S$ :
+$$
+T = \frac{\bar X - \mu_0}{S/\sqrt n}.
+$$
+Sous normalité, $T$ suit sous $H_0$ une loi de Student à $n - 1$ degrés de liberté [@student1908].
+
+En pratique, $\sigma$ est presque toujours inconnu : le test $t$ est la règle, le test $z$ un cas d'école. Le test $z$ reste utile pour comprendre, parce que ses formules sont simples (chapitre 2).
+
+## Des seuils plus éloignés de zéro
+
+La loi $t$ a des queues plus épaisses que la loi normale : $S$ peut sous-estimer $\sigma$ dans un échantillon donné, ce qui gonfle $T$. Pour garder le même $\alpha$, les seuils critiques doivent donc être plus éloignés de zéro (@tbl-seuils). L'écart est important pour de très petits échantillons et devient négligeable au-delà de quelques dizaines d'observations.
+
+```{r}
+#| label: tbl-seuils
+#| tbl-cap: "Seuils critiques bilatéraux à 5 % : test z et test t selon n"
+ns <- c(5, 10, 25, 50, 100, 1000)
+knitr::kable(data.frame(n = ns, `Degrés de liberté` = ns - 1,
+  `Seuil du test z` = fmt_n(qnorm(0.975)), `Seuil du test t` = vapply(ns, function(k) fmt_n(qt(0.975, k - 1)), ""), check.names = FALSE),
+  align = "cccc")
+```
+
+## La loi $t$ non centrale
+
+Sous $H_0$, la statistique $T$ est centrée sur 0. Sous une moyenne $\mu_1 \ne \mu_0$, elle se décale. On peut l'écrire
+
+$$
+T = \frac{Z' + \lambda}{\sqrt{V/(n-1)}}, \qquad Z' \sim N(0, 1), \quad V \sim \chi^2_{n-1},
+$$
+
+avec $Z'$ et $V$ indépendants, et le même paramètre de non-centralité qu'au chapitre 2 :
+
+$$
+\lambda = \frac{(\mu_1 - \mu_0)\sqrt n}{\sigma}.
+$$
+
+C'est la **loi $t$ non centrale** à $n - 1$ degrés de liberté et de paramètre $\lambda$. Elle n'est pas une loi $t$ centrale simplement déplacée de $\lambda$ :
+
+- elle est **asymétrique**, avec une queue plus longue du côté de l'effet, parce que le dénominateur aléatoire amplifie les grandes valeurs;
+- sa moyenne est un peu plus grande que $\lambda$ : pour $\lambda = 2{,}5$ et 24 degrés de liberté, elle vaut `r nb(moy_nct(lam, 24))`.
+
+@fig-nct compare cette loi à la loi normale de moyenne $\lambda$ qu'utiliserait le test $z$.
+
+```{r}
+#| label: fig-nct
+#| fig-cap: "Distribution de la statistique sous μ₁ pour d = 0,5 et n = 25 (λ = 2,5) : loi normale du test z et loi t non centrale (24 dl) du test t. Les lignes pointillées sont les seuils critiques de droite de chaque test."
+#| fig-height: 3.8
+x <- seq(-1, 7, length.out = 600)
+df <- rbind(data.frame(x, y = dnorm(x, lam), loi = "Test z : N(λ ; 1)"),
+            data.frame(x, y = dt(x, 24, ncp = lam), loi = "Test t : t non centrale (24 dl, λ)"))
+ggplot(df, aes(x, y, colour = loi)) + geom_line(linewidth = 1.1) +
+  geom_vline(xintercept = qnorm(0.975), linetype = "dashed", colour = COUL_H1) +
+  geom_vline(xintercept = qt(0.975, 24), linetype = "dashed", colour = "#e67e22") +
+  scale_colour_manual(values = c("#e67e22", COUL_H1)) +
+  scale_x_continuous(labels = virgule) + scale_y_continuous(labels = virgule) +
+  labs(x = "Valeur de la statistique", y = "Densité", colour = NULL)
+```
+
+La puissance du test $t$ bilatéral est l'aire de la loi non centrale au-delà des deux seuils :
+
+$$
+1 - \beta = P(T < -t_{1-\alpha/2,\,n-1} \mid \mu_1) + P(T > t_{1-\alpha/2,\,n-1} \mid \mu_1).
+$$
+
+Pour le scénario fil rouge ($d = 0{,}5$, $n = 25$), le seuil passe de `r nb(qnorm(0.975))` à `r nb(qt(0.975, 24))`, et la puissance de `r pct(fr_z)` (test $z$) à `r pct(fr_p)` (test $t$). R calcule ces probabilités avec `pt(q, df, ncp)`, où `ncp` est $\lambda$ (annexe B).
+
+## Combien d'observations de plus pour le test $t$?
+
+@tbl-zt compare les tailles minimales des deux tests, calculées par la recherche exacte de l'application.
+
+```{r}
+#| label: tbl-zt
+#| tbl-cap: "Taille minimale pour atteindre la puissance visée, test bilatéral à 5 %"
+lignes <- expand.grid(d = c(0.2, 0.3, 0.5, 0.8, 1.2), cible = c(0.8, 0.9))
+lignes$z <- mapply(function(d, c) taille(0, d, 1, 0.05, c, "bilateral", "z")$n, lignes$d, lignes$cible)
+lignes$t <- mapply(function(d, c) taille(0, d, 1, 0.05, c, "bilateral", "t")$n, lignes$d, lignes$cible)
+knitr::kable(data.frame(d = virgule(lignes$d), `Puissance visée` = pourcent(lignes$cible),
+  `Test z` = lignes$z, `Test t` = lignes$t, Écart = lignes$t - lignes$z, check.names = FALSE), align = "ccccc")
+```
+
+L'écart est presque constant, d'environ deux observations, quel que soit l'effet. Une règle pratique l'explique : pour un test bilatéral,
+
+$$
+n_t \approx n_z + \frac{z_{1-\alpha/2}^2}{2} \approx n_z + 1{,}9 \quad (\alpha = 0{,}05).
+$$
+
+Pour un grand effet, la taille requise est petite et l'écart pèse proportionnellement plus lourd : avec $d = 1{,}2$, l'écart représente plus de 20 % de l'échantillon.
+
+## Pourquoi entrer $\sigma$ si celui-ci est inconnu?
+
+Pour **analyser** les données, le test $t$ n'a pas besoin de $\sigma$ : chaque échantillon fournit son propre $S$. Mais pour **planifier**, il faut anticiper la distribution de $T$ sous $\mu_1$, qui dépend de $\lambda = \Delta\sqrt n/\sigma$. On choisit donc une valeur plausible de $\sigma$ : une étude antérieure comparable, une étude pilote ou une connaissance de l'instrument de mesure.
+
+Si la variabilité réelle diffère de celle anticipée, la puissance réelle différera de la valeur planifiée. Dans le scénario **Étude pilote** ($\mu_0 = 50$, $\mu_1 = 55$, $\sigma = 10$), 34 observations donnent `r pct(p_pil34, 2)` de puissance. Si l'écart-type réel était de 12, la puissance ne serait plus que de `r pct(puissance(50, 55, 12, 34, 0.05, "bilateral", "t"), 1)`. Une étude pilote de petite taille estime d'ailleurs $\sigma$ avec une grande incertitude : c'est pourquoi le chapitre 5 recommande une analyse de sensibilité.
+
+Les valeurs 50 et 55 sont en points du score; les seuils critiques des graphiques sont en unités de $t$. Le même effet $d = 0{,}5$ peut s'écrire $\Delta = 0{,}5$ avec $\sigma = 1$, ou $\Delta = 5$ avec $\sigma = 10$ : les puissances sont identiques, puisque seul $\lambda$ compte.
+
+## Conditions d'application
+
+La loi $t$ exacte suppose la normalité de la population et l'indépendance des observations. Avec de grands échantillons, le théorème central limite rend l'approximation souvent raisonnable sans normalité stricte. Une forte asymétrie, des valeurs extrêmes ou une dépendance entre observations (mesures répétées, grappes) peuvent toutefois la compromettre, et rendre faux les calculs de puissance qui reposent sur elle.
+
+::: {.callout-note title="🖥️ Dans l'application"}
+La case **σ connu** de la barre latérale choisit le test : cochée, test $z$; décochée (par défaut), test $t$. Dans **Planifier un échantillon**, le tableau **Comparer les tests z et t** donne côte à côte la puissance actuelle et la taille minimale des deux tests pour le même scénario.
+:::
+
+::: {.callout-warning title="Erreurs fréquentes"}
+- Planifier avec le test $z$ une étude qui sera analysée avec le test $t$ : on sous-estime la taille d'environ deux observations.
+- Croire que la loi de $T$ sous $\mu_1$ est une loi $t$ centrale déplacée de $\lambda$.
+- Prendre l'écart-type d'une petite étude pilote comme une valeur certaine.
+- Confondre les unités de la mesure (50, 55) et celles de la statistique ($t$).
+:::
+
+## Laboratoire
+
+1. **(Calcul)** Avec $n = 10$, quel est le seuil critique bilatéral à 5 % du test $t$? Comparez à 1,96.
+2. **(App)** Dans le scénario fil rouge, cochez puis décochez **σ connu**. Relevez la puissance des deux tests et la taille minimale à 80 %.
+3. **(Calcul)** Avec la règle $n_t \approx n_z + 1{,}9$, estimez la taille du test $t$ pour $d = 0{,}3$ et 90 % de puissance, sachant que le test $z$ demande `r taille(0, 0.3, 1, 0.05, 0.9, "bilateral", "z")$n` observations.
+4. **(Réflexion)** Une étude pilote de 10 personnes donne $s = 8$. Pourquoi est-il prudent de planifier aussi avec $\sigma = 10$ ou 12?
+
+::: {.callout-tip collapse="true" title="Réponses du laboratoire"}
+1. $t_{0{,}975;\,9} = `r nbm(qt(0.975, 9))`$, nettement plus que 1,96.
+2. Test $z$ : `r pct(fr_z)`, taille `r fr_nz$n`. Test $t$ : `r pct(fr_p)`, taille `r fr_nt$n`.
+3. Environ `r taille(0, 0.3, 1, 0.05, 0.9, "bilateral", "z")$n` + 2 = `r taille(0, 0.3, 1, 0.05, 0.9, "bilateral", "z")$n + 2`; la recherche exacte donne `r taille(0, 0.3, 1, 0.05, 0.9, "bilateral", "t")$n`.
+4. Avec 10 observations, $s$ est très imprécis : un intervalle de confiance à 95 % pour $\sigma$ va d'environ `r nb(8 * sqrt(9 / qchisq(0.975, 9)), 1)` à `r nb(8 * sqrt(9 / qchisq(0.025, 9)), 1)`. Planifier avec la seule valeur 8 risque de sous-estimer la taille nécessaire.
+:::
+
+::: {.callout-important title="À retenir"}
+- Test $z$ : $\sigma$ connu, loi normale. Test $t$ : $S$ estimé, loi de Student à $n - 1$ dl.
+- Sous $\mu_1$, $T$ suit une loi $t$ non centrale de paramètre $\lambda = d\sqrt n$, asymétrique.
+- Le test $t$ demande environ deux observations de plus que le test $z$ en bilatéral à 5 %.
+- Planifier un test $t$ exige un écart-type anticipé; son incertitude doit être prise en compte.
+:::
+
+## Quiz
+
+1. Sous $H_0$, la statistique $T$ suit :
+   a) une loi normale; b) une loi $t$ à $n - 1$ dl; c) une loi $t$ non centrale.
+2. Le seuil critique du test $t$ est :
+   a) plus proche de 0 que celui du test $z$; b) plus éloigné de 0; c) identique.
+3. La loi $t$ non centrale est :
+   a) symétrique autour de $\lambda$; b) asymétrique.
+4. Pour $d = 0{,}5$ et 80 % de puissance, le test $t$ demande :
+   a) la même taille que le test $z$; b) environ deux observations de plus; c) le double.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.**
+2. **b.**
+3. **b.**
+4. **b.** `r fr_nt$n` contre `r fr_nz$n`.
+:::

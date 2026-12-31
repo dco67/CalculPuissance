@@ -1,0 +1,127 @@
+# Reproduire les calculs en R {#sec-annexe-r}
+
+```{r}
+#| code-fold: false
+#| include: false
+source("_common.R")
+knitr::opts_chunk$set(echo = TRUE, comment = "#>")
+```
+
+Cette annexe montre comment refaire, avec R de base, les calculs de l'application, puis comment les étendre à des situations qu'elle ne couvre pas. Le code est volontairement court et commenté.
+
+## La puissance exacte
+
+La fonction suivante reprend le moteur de l'application. Elle traite les deux queues du test bilatéral et conserve le signe de l'effet pour les tests unilatéraux.
+
+```{r}
+#| code-fold: false
+puissance_moyenne <- function(mu0, mu1, sigma, n, alpha = 0.05,
+                              alternative = c("bilateral", "droite", "gauche"),
+                              test = c("t", "z")) {
+  alternative <- match.arg(alternative); test <- match.arg(test)
+  stopifnot(length(n) == 1, n >= 2, n == floor(n), sigma > 0,
+            alpha > 0, alpha < 1)
+  nc <- (mu1 - mu0) * sqrt(n) / sigma   # non-centralité (lambda)
+  if (test == "z") {
+    q    <- function(p) qnorm(p)          # seuils sous H0
+    prob <- function(x, lower = TRUE)
+      pnorm(x, mean = nc, lower.tail = lower)
+  } else {
+    q    <- function(p) qt(p, df = n - 1)
+    prob <- function(x, lower = TRUE)
+      pt(x, df = n - 1, ncp = nc, lower.tail = lower)
+  }
+  switch(alternative,
+    droite    = prob(q(1 - alpha), FALSE),
+    gauche    = prob(q(alpha)),
+    bilateral = prob(q(alpha / 2)) + prob(q(1 - alpha / 2), FALSE))
+}
+puissance_moyenne(0, 0.5, 1, 25)               # scénario fil rouge, test t
+puissance_moyenne(0, 0.5, 1, 25, test = "z")   # même scénario, test z
+```
+
+On retrouve les valeurs des chapitres 2 et 3 : `r pct(fr_p, 2)` pour le test $t$ et `r pct(fr_z, 2)` pour le test $z$.
+
+## La taille minimale
+
+La recherche de l'application double $n$, puis coupe l'intervalle en deux. Une boucle simple suffit pour des tailles modestes :
+
+```{r}
+#| code-fold: false
+taille_minimale <- function(..., cible = 0.8, n_max = 1e5) {
+  for (n in 2:n_max) if (puissance_moyenne(n = n, ...) >= cible) return(n)
+  NA
+}
+taille_minimale(mu0 = 0, mu1 = 0.5, sigma = 1)
+taille_minimale(mu0 = 0, mu1 = 0.5, sigma = 1, cible = 0.9)
+```
+
+## Vérifier avec `power.t.test()`
+
+La fonction `power.t.test()` du module `stats` calcule la puissance d'un test $t$. Pour un échantillon, on précise `type = "one.sample"`. Elle renvoie une taille fractionnaire, qu'il faut arrondir vers le haut.
+
+```{r}
+#| code-fold: false
+power.t.test(n = 25, delta = 0.5, sd = 1, type = "one.sample")$power
+res <- power.t.test(delta = 0.5, sd = 1, power = 0.8, type = "one.sample")
+res$n
+ceiling(res$n)
+```
+
+Par défaut, `power.t.test()` néglige la queue opposée du test bilatéral (argument `strict = FALSE`). L'écart avec l'application est donc minuscule (ici de l'ordre de $10^{-5}$). Avec `strict = TRUE`, les deux calculs coïncident.
+
+```{r}
+#| code-fold: false
+power.t.test(n = 25, delta = 0.5, sd = 1, type = "one.sample",
+             strict = TRUE)$power
+```
+
+### Données appariées et deux groupes
+
+Pour des données appariées, `type = "paired"` donne le même résultat que `type = "one.sample"` appliqué aux différences : `sd` est alors l'écart-type des différences.
+
+Pour **deux groupes indépendants** de même taille, que l'application ne traite pas, on utilise `type = "two.sample"`. La taille renvoyée est **par groupe** :
+
+```{r}
+#| code-fold: false
+ceiling(power.t.test(delta = 0.5, sd = 1, power = 0.8, type = "two.sample")$n)
+```
+
+Il faut environ 64 personnes par groupe, soit 128 au total, contre 34 pour un seul échantillon comparé à une valeur fixe : la comparaison de deux moyennes estimées est beaucoup plus exigeante.
+
+## Simuler des études
+
+### Comme l'application
+
+L'application tire directement la moyenne et l'écart-type de chaque étude. On peut aussi tirer les observations elles-mêmes et appliquer `t.test()` : c'est plus lent, mais beaucoup plus général.
+
+```{r}
+#| code-fold: false
+set.seed(42)
+B <- 2000
+p_valeurs <- replicate(B, t.test(rnorm(25, mean = 0.5, sd = 1), mu = 0)$p.value)
+p_hat <- mean(p_valeurs < 0.05)   # puissance estimée
+p_hat
+sqrt(p_hat * (1 - p_hat) / B)     # erreur Monte-Carlo
+```
+
+### Au-delà de la loi normale
+
+Supposons des données très asymétriques : une loi exponentielle décalée, de moyenne 0,5 et d'écart-type 1. La puissance du test $t$ peut alors s'écarter du calcul exact, qui suppose la normalité. Seule la simulation permet de le vérifier.
+
+```{r}
+#| code-fold: false
+set.seed(42)
+tirer <- function(n) rexp(n, rate = 1) - 0.5   # moyenne 0,5, écart-type 1
+p_exp <- replicate(B, t.test(tirer(25), mu = 0)$p.value)
+c(normale      = puissance_moyenne(0, 0.5, 1, 25),
+  exponentielle = mean(p_exp < 0.05))
+```
+
+Ici, la simulation donne une puissance de `r pct(mean(p_exp < 0.05))`, contre `r pct(fr_p)` sous normalité : avec 25 observations, l'asymétrie modifie nettement la puissance. Il faudrait aussi vérifier, par une simulation sous $H_0$, que le risque de première espèce reste proche de 5 %.
+
+La même démarche vaut pour un plan plus complexe : on écrit une fonction qui simule **une** étude complète et renvoie sa décision, on la répète un grand nombre de fois, et l'on calcule la proportion de rejets avec son erreur Monte-Carlo.
+
+## Précautions numériques
+
+Les calculs reposent sur les fonctions `pt()`, `qt()`, `pnorm()` et `qnorm()` de R. Aux valeurs extrêmes (très grands $\lambda$, probabilités minuscules), des avertissements de précision peuvent apparaître. Lisez-les, et vérifiez au besoin les résultats avec une méthode indépendante, par exemple une simulation.

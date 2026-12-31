@@ -1,0 +1,110 @@
+---
+title: "Glossaire"
+---
+
+Les termes sont classés par ordre alphabétique. Le chapitre où le terme est présenté figure entre parenthèses.
+
+**Ajustement pour les pertes** (5)
+: Augmentation de la taille de recrutement pour obtenir le nombre voulu d'observations analysables : $\lceil n/(1-r) \rceil$, où $r$ est le taux de pertes anticipé. Il ne corrige pas un biais dû à des pertes sélectives.
+
+**Analyse de sensibilité** (5)
+: Examen de la puissance, ou de la taille requise, sous des hypothèses moins favorables que celles de départ : différence plus petite, écart-type plus grand, ou les deux à la fois.
+
+**Approximation normale de la taille** (5)
+: Formule $n \approx ((z_{1-\alpha/2} + z_{1-\beta})/d)^2$, exacte pour le test $z$ à la queue opposée près. Le test $t$ demande environ deux observations de plus.
+
+**Bêta** $\beta$ (1)
+: Probabilité d'une erreur de deuxième espèce, pour une valeur précise de $\mu_1$. La puissance vaut $1 - \beta$.
+
+**Degrés de liberté** (3)
+: Pour le test $t$ d'une moyenne, $n - 1$. Ils fixent la forme de la loi $t$ et donc les seuils critiques.
+
+**Différence pertinente (plus petite)** (5)
+: Plus petite différence qui aurait une importance pratique, clinique ou scientifique. C'est la valeur de référence recommandée pour planifier une étude et pour interpréter un intervalle de confiance.
+
+**Effet détectable minimal** (7)
+: Plus petit effet standardisé qu'une étude de taille donnée détecte avec une puissance fixée (souvent 80 %). Pour 25 observations et un test $t$ bilatéral à 5 %, $d \approx 0{,}58$.
+
+**Effet standardisé** $d$ (2)
+: Différence divisée par l'écart-type : $d = (\mu_1 - \mu_0)/\sigma$. Pour un test d'une moyenne, la puissance ne dépend de $\mu_0$, $\mu_1$ et $\sigma$ qu'à travers $d$.
+
+**Équivalence (test d')** (7)
+: Procédure qui vise à montrer qu'un effet est contenu dans une marge fixée à l'avance. La version TOST combine deux tests unilatéraux; elle revient à vérifier que l'intervalle de confiance à $1 - 2\alpha$ est contenu dans la marge.
+
+**Erreur de première espèce** (1)
+: Rejet de $H_0$ alors qu'elle est vraie. Sa probabilité est le seuil $\alpha$.
+
+**Erreur de deuxième espèce** (1)
+: Non-rejet de $H_0$ alors que la moyenne vaut $\mu_1 \neq \mu_0$. Sa probabilité est $\beta$.
+
+**Erreur de type M** (6)
+: Rapport entre l'effet estimé moyen parmi les études significatives et l'effet réel. Il dépasse nettement 1 lorsque la puissance est faible (malédiction du gagnant).
+
+**Erreur de type S** (6)
+: Probabilité qu'une étude significative estime un effet de signe opposé à l'effet réel.
+
+**Erreur type** (1)
+: Écart-type de la distribution d'échantillonnage d'une statistique. Pour la moyenne, $\sigma/\sqrt n$.
+
+**Erreur type Monte-Carlo** (6)
+: Imprécision d'une proportion estimée par simulation : $\sqrt{p(1-p)/B}$. Elle diminue avec le nombre d'études simulées $B$, pas avec la taille $n$ de chaque étude.
+
+**Graine** (6)
+: Valeur qui initialise le générateur de nombres aléatoires. La même graine, avec les mêmes paramètres, reproduit exactement la même simulation.
+
+**Hypothèse nulle** $H_0$ (1)
+: Hypothèse testée, ici $\mu = \mu_0$. Le test contrôle la probabilité de la rejeter à tort.
+
+**Hypothèse alternative** $H_1$ (1)
+: Ensemble des valeurs de $\mu$ que le test cherche à détecter : $\mu \neq \mu_0$ (bilatéral), $\mu > \mu_0$ ou $\mu < \mu_0$ (unilatéral).
+
+**Loi $t$ non centrale** (3)
+: Distribution de la statistique $t$ lorsque la vraie moyenne vaut $\mu_1 \neq \mu_0$. Elle a $n - 1$ degrés de liberté et un paramètre de non-centralité $\lambda$. Sa moyenne dépasse légèrement $\lambda$.
+
+**Malédiction du gagnant** (6)
+: Surestimation systématique des effets lorsqu'on ne retient que les résultats significatifs, d'autant plus forte que la puissance est faible.
+
+**Paramètre de non-centralité** $\lambda$ (2)
+: $\lambda = (\mu_1 - \mu_0)\sqrt n/\sigma = d\sqrt n$. C'est le centre de la distribution de la statistique $z$ sous $\mu_1$, et le paramètre de la loi $t$ non centrale.
+
+**Puissance** (1)
+: Probabilité de rejeter $H_0$ lorsque la vraie moyenne vaut $\mu_1$, sous les hypothèses du calcul. C'est la proportion attendue de rejets dans une longue série d'études identiques.
+
+**Puissance observée** (7)
+: Puissance recalculée après l'étude en remplaçant l'effet anticipé par l'effet observé. Simple transformation de la valeur $p$, elle n'apporte aucune information nouvelle.
+
+**Queue opposée** (2)
+: Dans un test bilatéral, région de rejet située du côté opposé à l'effet. Sa contribution à la puissance est en général négligeable, sauf pour des effets très petits.
+
+**Recherche dichotomique** (5)
+: Méthode utilisée par l'application pour trouver la taille minimale : doubler $n$ jusqu'à dépasser la cible, puis couper l'intervalle en deux jusqu'au plus petit entier qui l'atteint.
+
+**Région de rejet** (1)
+: Ensemble des valeurs de la statistique qui mènent au rejet de $H_0$. Elle est délimitée par les seuils critiques.
+
+**Seuil** $\alpha$ (1)
+: Probabilité maximale acceptée d'une erreur de première espèce, fixée avant l'étude (souvent 5 %).
+
+**Seuil critique** (1)
+: Quantile qui délimite la région de rejet : $z_{1-\alpha/2}$ ou $t_{n-1;\,1-\alpha/2}$ en bilatéral.
+
+**Simulation Monte-Carlo** (6)
+: Estimation d'une probabilité par la répétition, à l'ordinateur, d'un grand nombre d'expériences aléatoires.
+
+**Taille minimale** (5)
+: Plus petit nombre entier d'observations qui atteint la puissance visée. La puissance atteinte dépasse donc légèrement la cible.
+
+**Test $t$** (3)
+: Test d'une moyenne qui estime l'écart-type par $S$. Sa statistique suit une loi $t$ à $n - 1$ degrés de liberté sous $H_0$.
+
+**Test $z$** (3)
+: Test d'une moyenne qui suppose $\sigma$ connu. Sa statistique suit une loi normale sous $H_0$. Il sert surtout de référence théorique.
+
+**Test unilatéral** (2)
+: Test dont la région de rejet est d'un seul côté. Plus puissant dans la direction choisie, il ne détecte rien dans l'autre direction.
+
+**Valeur p** (1)
+: Probabilité, sous $H_0$, d'obtenir une statistique au moins aussi extrême que celle observée. Sous $H_0$, elle suit une loi uniforme sur $[0, 1]$.
+
+**Valeur prédictive positive** (7)
+: Proportion des résultats significatifs qui correspondent à un effet réel. Elle dépend de la puissance, de $\alpha$ et de la proportion d'hypothèses vraies dans le domaine.

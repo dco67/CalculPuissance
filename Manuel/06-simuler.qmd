@@ -1,0 +1,219 @@
+# Simuler des études
+
+```{r}
+#| include: false
+source("_common.R")
+sim  <- do.call(simuler_etudes, c(FR, list(B = 1000, graine = 42)))
+sim0 <- do.call(simuler_etudes, c(modifyList(FR, list(mu1 = 0)), list(B = 1000, graine = 42)))
+nrej <- sum(sim$rejet); prop <- mean(sim$rejet)
+emc  <- erreur_mc(fr_p, 1000)
+moy_tout <- mean(sim$moyenne); moy_sig <- mean(sim$moyenne[sim$rejet])
+# Grandes simulations pour les figures
+grand1 <- do.call(simuler_etudes, c(FR, list(B = 20000, graine = 7)))
+grand0 <- do.call(simuler_etudes, c(modifyList(FR, list(mu1 = 0)), list(B = 20000, graine = 7)))
+tm <- do.call(rbind, lapply(c(10, 25, 50, 100), function(n) {
+  x <- do.call(simuler_etudes, c(modifyList(FR, list(n = n)), list(B = 100000, graine = 1)))
+  sig <- x$rejet
+  data.frame(n = n, p = puissance(0, 0.5, 1, n, 0.05, "bilateral", "t"),
+             moy = mean(x$moyenne[sig]), signe = mean(x$moyenne[sig] < 0))
+}))
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez capable :
+
+- d'expliquer la puissance comme une fréquence de rejet sur des études répétées;
+- de décrire ce que l'application simule pour chaque étude;
+- de distinguer le nombre d'études simulées $B$ de la taille $n$ de chaque étude;
+- d'évaluer la précision d'une simulation par l'erreur type Monte-Carlo;
+- de vérifier par simulation le risque de première espèce;
+- d'expliquer pourquoi les études significatives surestiment l'effet lorsque la puissance est faible.
+:::
+
+::: {.callout-important title="Idée centrale"}
+La puissance est une probabilité **avant** l'étude. Si l'on pouvait refaire la même étude un grand nombre de fois, dans la même population, la proportion d'études qui rejettent $H_0$ se rapprocherait de la puissance. La simulation réalise cette expérience de pensée : elle ne remplace pas le calcul exact, elle le rend **visible**.
+:::
+
+## Ce que l'application simule
+
+Chaque **étude simulée** reproduit une étude complète de $n$ observations indépendantes, tirées d'une population normale de moyenne $\mu_1$ et d'écart-type $\sigma$. Pour chacune, l'application calcule la moyenne $\bar x$, l'écart-type $S$, la statistique de test, la valeur $p$ et la décision.
+
+Plutôt que de tirer les $n$ observations une à une, l'application tire directement les deux résumés dont le test a besoin. Pour des données normales, c'est rigoureusement équivalent :
+
+- la moyenne suit une loi $N(\mu_1, \sigma^2/n)$;
+- la quantité $(n-1)S^2/\sigma^2$ suit une loi du khi-deux à $n - 1$ degrés de liberté;
+- ces deux résumés sont indépendants.
+
+Ce raccourci rend la simulation rapide, même avec 100 000 études.
+
+::: {.callout-note title="🖥️ Dans l'application"}
+Onglet **Simuler des études**. Les paramètres viennent de la barre latérale. Choisissez le **Nombre d'études simulées** ($B$, de 100 à 100 000) et la **Graine**, puis cliquez sur **Lancer la simulation**. Si vous modifiez ensuite un paramètre, un avertissement rappelle que la simulation affichée ne correspond plus aux réglages : relancez-la.
+:::
+
+### Deux nombres à ne pas confondre
+
+| | Symbole | Rôle |
+|:--|:--:|:--|
+| Taille de **chaque** étude | $n$ | Détermine la puissance |
+| Nombre d'études simulées | $B$ | Détermine la **précision** de l'estimation de la puissance |
+
+: Taille de l'étude et nombre de répétitions {#tbl-n-B}
+
+Augmenter $B$ ne rend pas les études plus puissantes : la proportion de rejets fluctue seulement moins autour de la même puissance. Pour augmenter la puissance, il faut modifier $n$ (ou $\alpha$, la direction du test, l'effet…).
+
+## Lire le résumé de la simulation
+
+Avec les réglages par défaut (scénario fil rouge, $B = 1\,000$, graine 42), l'application obtient **`r nrej` rejets sur 1 000 études**, soit `r pct(prop)` (@fig-app-sim). La puissance exacte est de `r pct(fr_p)`. L'écart, `r fmt_signe(100 * (prop - fr_p))` point, est l'effet du hasard de la simulation.
+
+![Le résumé et l'histogramme des statistiques simulées](images/app-simulation.png){#fig-app-sim width="100%"}
+
+### L'erreur type Monte-Carlo
+
+Le nombre de rejets suit une loi binomiale de paramètres $B$ et $p$ (la puissance). La proportion de rejets a donc une erreur type
+
+$$
+\text{ET}_{\text{MC}} = \sqrt{\frac{p\,(1-p)}{B}} = \sqrt{\frac{`r nbm(fr_p, 4)` \times `r nbm(1 - fr_p, 4)`}{1\,000}} = `r nbm(emc, 4)`,
+$$
+
+soit `r nb(100 * emc, 2)` point de pourcentage. Environ 95 % des simulations de 1 000 études donnent une proportion à moins de deux erreurs types de la puissance : ici, entre `r pct(fr_p - 1.96 * emc)` et `r pct(fr_p + 1.96 * emc)`. Notre `r pct(prop)` est bien dans cet intervalle.
+
+```{r}
+#| label: tbl-emc
+#| tbl-cap: "Erreur type Monte-Carlo pour une puissance de 67 % selon le nombre d'études simulées"
+B <- c(100, 1000, 10000, 100000)
+knitr::kable(data.frame(B = fmt_entier(B), ET = vapply(erreur_mc(fr_p, B), function(e) paste(fmt_n(100 * e, 2), if (100 * e < 2) "point" else "points"), ""),
+  Plage = vapply(B, function(b) paste(pct(fr_p - 1.96 * erreur_mc(fr_p, b)), "à", pct(fr_p + 1.96 * erreur_mc(fr_p, b))), "")),
+  col.names = c("Études simulées B", "Erreur type Monte-Carlo", "Plage attendue à 95 %"), align = "rcc")
+```
+
+Le @tbl-emc montre la loi habituelle : pour diviser l'erreur par 10, il faut **100 fois** plus d'études. La @fig-convergence suit la proportion de rejets à mesure que les études s'accumulent : elle fluctue fortement au début, peut sortir un moment de l'entonnoir de ± 2 erreurs types (qui vaut point par point, pas pour tout le parcours), puis se stabilise autour de la puissance exacte.
+
+```{r}
+#| label: fig-convergence
+#| fig-cap: "Proportion cumulée de rejets au fil de 20 000 études simulées (échelle logarithmique). L'entonnoir gris contient la puissance exacte ± 2 erreurs types Monte-Carlo."
+#| fig-height: 3.6
+k <- seq_len(nrow(grand1)); cum <- cumsum(grand1$rejet) / k
+garde <- unique(round(exp(seq(log(10), log(nrow(grand1)), length.out = 400))))
+d <- data.frame(B = garde, prop = cum[garde], bas = fr_p - 2 * erreur_mc(fr_p, garde), haut = fr_p + 2 * erreur_mc(fr_p, garde))
+ggplot(d, aes(B)) + geom_ribbon(aes(ymin = bas, ymax = haut), fill = "grey85") +
+  geom_hline(yintercept = fr_p, colour = COUL_H0, linetype = 2) + geom_line(aes(y = prop), colour = COUL_H1, linewidth = 0.8) +
+  scale_x_log10(labels = function(b) format(b, big.mark = " ", scientific = FALSE), breaks = c(10, 100, 1000, 10000)) +
+  scale_y_continuous(labels = pourcent) +
+  labs(x = "Nombre d'études simulées", y = "Proportion de rejets")
+```
+
+### La graine
+
+La **graine** initialise le générateur de nombres aléatoires. Avec la même graine et les mêmes paramètres, on obtient exactement les mêmes études : c'est ce qui rend une simulation **reproductible**. En changeant la graine, on obtient une autre série d'études, et une proportion légèrement différente. Essayez quelques graines avec $B = 1\,000$ : les proportions restent presque toujours dans la plage annoncée.
+
+### L'histogramme
+
+L'histogramme (@fig-app-sim) présente les statistiques $t$ des 1 000 études. Les barres vertes sont les études qui rejettent $H_0$; les bleues, celles qui ne la rejettent pas. Les pointillés sont les seuils critiques $\pm `r nbm(qt(0.975, 24))`$.
+
+L'histogramme reproduit la densité de la loi $t$ non centrale vue aux chapitres 3 et 4 : il est centré un peu au-dessus de $\lambda = 2{,}5$, et la part verte correspond à l'aire de puissance. La simulation **montre par des cas concrets** ce que l'aire exprimait en probabilité.
+
+## Les dix premières études
+
+Le tableau des dix premières études (@fig-app-exemples) rappelle que chaque étude est une réalisation particulière.
+
+![Les dix premières études simulées](images/app-simulation-exemples.png){#fig-app-exemples width="100%"}
+
+Quelques observations :
+
+- Les moyennes vont de `r nb(min(sim$moyenne[1:10]))` à `r nb(max(sim$moyenne[1:10]))`, autour de la vraie valeur 0,5. Les écarts-types $S$ fluctuent aussi autour de $\sigma = 1$.
+- Les études 2 et 8 ne rejettent pas $H_0$, **bien que l'effet existe**. Ce sont des erreurs de deuxième espèce. L'étude 8 a pourtant une moyenne (`r nb(sim$moyenne[8])`) semblable à celle de l'étude 6 (`r nb(sim$moyenne[6])`) qui, elle, rejette $H_0$ : son écart-type plus grand (`r nb(sim$ecart_type[8])` contre `r nb(sim$ecart_type[6])`) réduit sa statistique $t$.
+- La statistique $t$ dépend à la fois de $\bar x$ et de $S$ : c'est la source du léger surcroît de variabilité du test $t$ par rapport au test $z$ (chapitre 3).
+
+## Simuler sous l'hypothèse nulle
+
+Si l'on fixe $\mu_1 = \mu_0$, il n'y a aucun effet. Chaque rejet est alors une **erreur de première espèce**, et la proportion de rejets estime $\alpha$. Avec la graine 42, l'application obtient `r sum(sim0$rejet)` rejets sur 1 000, soit `r pct(mean(sim0$rejet))` (@fig-app-h0). L'histogramme est centré sur 0, et les rejets se répartissent entre les deux queues.
+
+![Simulation sous H₀ : les rejets sont des erreurs de première espèce](images/app-simulation-h0.png){#fig-app-h0 width="100%"}
+
+Cette expérience est une **vérification** utile : un test dont la proportion de rejets sous $H_0$ s'écarte nettement de $\alpha$ (au-delà de l'erreur Monte-Carlo) ne respecte pas son niveau. Ce serait le cas, par exemple, si les hypothèses du test étaient fortement violées.
+
+### La distribution des valeurs p
+
+La @fig-valeurs-p compare les valeurs $p$ de 20 000 études simulées sous $H_0$ et sous $H_1$.
+
+```{r}
+#| label: fig-valeurs-p
+#| fig-cap: "Distribution des valeurs p de 20 000 études simulées. Sous H₀, elles sont uniformes : 5 % tombent sous 0,05. Sous H₁ (d = 0,5, n = 25), elles se concentrent près de 0."
+#| fig-height: 3.6
+d <- rbind(data.frame(p = grand0$p, h = "Sous H₀ (μ₁ = μ₀)"), data.frame(p = grand1$p, h = "Sous H₁ (d = 0,5)"))
+ggplot(d, aes(p, fill = p < 0.05)) + geom_histogram(breaks = seq(0, 1, 0.025), colour = "white") +
+  facet_wrap(~h, scales = "free_y") + scale_fill_manual(values = c(`TRUE` = COUL_P, `FALSE` = COUL_B), labels = c("p ≥ 0,05", "p < 0,05"), name = NULL) +
+  scale_x_continuous(labels = virgule, breaks = seq(0, 1, 0.25)) + scale_y_continuous(labels = function(b) format(b, big.mark = " ", scientific = FALSE, trim = TRUE)) + labs(x = "Valeur p", y = "Nombre d'études")
+```
+
+Sous $H_0$, la valeur $p$ suit une loi **uniforme** sur $[0, 1]$ : toutes les valeurs sont également probables, et la proportion sous 0,05 est exactement 5 %. Sous $H_1$, les petites valeurs dominent; la proportion sous 0,05 est la puissance. Dans la simulation par défaut, `r pct(mean(sim$p < 0.01))` des études ont même $p < 0{,}01$.
+
+## La malédiction du gagnant
+
+Les études qui rejettent $H_0$ ne sont pas un échantillon représentatif : ce sont celles dont la moyenne est tombée assez loin de $\mu_0$. Dans la simulation par défaut, la moyenne $\bar x$ vaut en moyenne `r nb(moy_tout)` sur l'ensemble des études, mais `r nb(moy_sig)` parmi les seules études significatives, soit une surestimation d'environ `r round(100 * (moy_sig / 0.5 - 1))` %. L'application affiche ce constat sous le tableau des dix premières études.
+
+```{r}
+#| label: tbl-type-m
+#| tbl-cap: "Moyenne des effets estimés parmi les études significatives (vraie différence 0,5; test t bilatéral, 5 %; 100 000 études par ligne)"
+knitr::kable(data.frame(n = tm$n, Puissance = vapply(tm$p, pct, ""), moy = vapply(tm$moy, nb, ""),
+  ratio = vapply(tm$moy / 0.5, function(r) fmt_n(r, 2), "")),
+  col.names = c("n", "Puissance", "Moyenne de x̄ parmi les études significatives", "Rapport d'exagération"), align = "cccc")
+```
+
+Le @tbl-type-m montre que l'exagération dépend de la puissance. Avec $n = 10$ (puissance de `r pct(tm$p[1])`), les études significatives surestiment la différence de `r round(100 * (tm$moy[1] / 0.5 - 1))` % en moyenne. Avec $n = 100$ (puissance de `r pct(tm$p[4])`), la surestimation disparaît presque : presque toutes les études sont significatives, la sélection ne filtre plus rien.
+
+Gelman et Carlin appellent ce rapport l'**erreur de type M** (pour *magnitude*) [@gelman2014]. Ils définissent aussi l'**erreur de type S** (pour *sign*) : la probabilité qu'une étude significative estime un effet de signe opposé au vrai. Elle est négligeable ici (`r pct(tm$signe[1], 2)` des études significatives à $n = 10$), mais elle devient importante lorsque l'effet est très petit par rapport au bruit.
+
+::: {.callout-warning title="Conséquence pratique"}
+Si l'on publie seulement les études significatives, la littérature surestime systématiquement les effets, surtout dans les domaines où les études sont petites [@button2013]. Planifier une nouvelle étude à partir d'un effet publié conduit alors à une taille trop petite, et le cycle recommence. C'est une raison de plus de planifier avec la plus petite différence pertinente (chapitre 5).
+:::
+
+## Pourquoi simuler, si l'on sait calculer?
+
+Pour le test d'une moyenne avec des données normales, le calcul exact suffit, et l'application l'affiche. La simulation a pourtant trois usages :
+
+1. **Comprendre.** Elle montre que la puissance est une fréquence de rejet sur des études répétées, et que chaque étude peut « manquer » un effet réel.
+2. **Vérifier.** Elle confirme le calcul exact (et le niveau $\alpha$) à l'erreur Monte-Carlo près.
+3. **Généraliser.** Pour des plans plus complexes (données non normales, modèles mixtes, analyses séquentielles), il n'existe souvent pas de formule. La simulation devient alors la méthode de calcul de la puissance. L'annexe B en donne un exemple en R.
+
+## Laboratoire
+
+1. **(App)** Avec les réglages par défaut, lancez la simulation avec les graines 1, 2 et 3. Notez les proportions. Sont-elles dans la plage attendue?
+2. **(App)** Passez à $B = 10\,000$ (graine 42). Comment l'erreur type Monte-Carlo change-t-elle? La puissance exacte change-t-elle?
+3. **(App)** Gardez $B = 1\,000$ et passez à $n = 34$. Quelle proportion de rejets obtenez-vous? À quoi devez-vous la comparer?
+4. **(App)** Fixez $\mu_1 = 0$ et simulez 10 000 études. Quelle proportion de rejets attendez-vous? Quelle plage à 95 %?
+5. **(Réflexion)** Une équipe rapporte une différence standardisée de 0,8 obtenue avec 10 participants ($p = 0{,}03$). Pourquoi faut-il interpréter cette estimation avec prudence?
+
+::: {.callout-tip collapse="true" title="Réponses du laboratoire"}
+1. Les proportions varient d'une graine à l'autre, mais elles se situent presque toujours entre `r pct(fr_p - 1.96 * emc)` et `r pct(fr_p + 1.96 * emc)`.
+2. L'erreur type passe de `r nb(100 * emc, 2)` à `r nb(100 * erreur_mc(fr_p, 10000), 2)` point. La puissance exacte (`r pct(fr_p)`) ne change pas : elle dépend de $n$, pas de $B$.
+3. Une proportion proche de `r pct(puissance(0, 0.5, 1, 34, 0.05, "bilateral", "t"))`, la puissance exacte à $n = 34$ (à `r nb(100 * erreur_mc(puissance(0, 0.5, 1, 34, 0.05, "bilateral", "t"), 1000), 2)` point près environ).
+4. Environ 5 %, entre `r pct(0.05 - 1.96 * erreur_mc(0.05, 10000))` et `r pct(0.05 + 1.96 * erreur_mc(0.05, 10000))` dans 95 % des cas.
+5. Avec $n = 10$, la puissance est faible pour des effets modérés. Parmi les études significatives, les effets estimés sont en moyenne exagérés (@tbl-type-m) : l'effet réel est probablement plus petit que 0,8. L'intervalle de confiance, sans doute large, le montrerait.
+:::
+
+::: {.callout-important title="À retenir"}
+- La puissance est la proportion attendue de rejets sur des études répétées; la simulation l'estime.
+- $n$ fixe la puissance; $B$ fixe seulement la précision de la simulation, mesurée par $\sqrt{p(1-p)/B}$.
+- La même graine reproduit exactement la même simulation.
+- Sous $H_0$, la proportion de rejets estime $\alpha$, et les valeurs $p$ sont uniformes.
+- Quand la puissance est faible, les études significatives surestiment l'effet (erreur de type M).
+:::
+
+## Quiz
+
+1. Pour réduire de moitié l'erreur type Monte-Carlo, on multiplie $B$ par :
+   a) 2; b) 4; c) 10.
+2. Passer de $B = 1\,000$ à $B = 10\,000$ :
+   a) augmente la puissance; b) rend l'estimation de la puissance plus précise.
+3. Sous $H_0$, la proportion d'études avec $p < 0{,}05$ est d'environ :
+   a) 5 %; b) 50 %; c) la puissance.
+4. Avec une puissance de 30 %, la moyenne des effets estimés parmi les études significatives est :
+   a) à peu près égale à l'effet réel; b) nettement supérieure à l'effet réel.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.** L'erreur type est proportionnelle à $1/\sqrt B$.
+2. **b.**
+3. **a.**
+4. **b.** C'est la malédiction du gagnant.
+:::

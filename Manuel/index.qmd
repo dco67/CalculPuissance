@@ -1,0 +1,59 @@
+# Présentation {.unnumbered}
+
+**Application** : [shiny.dcstats.org/CalculPuissance](https://shiny.dcstats.org/CalculPuissance/){target="_blank"}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+Ce manuel accompagne l'application **Comprendre la puissance statistique**. Il s'adresse aux personnes qui connaissent les notions de moyenne, d'écart-type et de test d'hypothèses. Il leur permet de comprendre ce que signifie la puissance, comment elle se calcule, comment elle aide à planifier une étude et comment elle doit, ou ne doit pas, servir à interpréter un résultat.
+
+Le fil conducteur est un test portant sur **une moyenne**. On compare une valeur de référence $\mu_0$ à une moyenne particulière $\mu_1$ que l'on souhaite pouvoir distinguer de cette référence. L'application permet d'explorer les tests $z$ et $t$, de calculer une taille d'échantillon et de répéter des études simulées.
+
+::: {.callout-important title="Idée centrale"}
+La puissance est la probabilité qu'une étude **détecte** une différence donnée, si cette différence existe vraiment. Elle se décide **avant** la collecte des données, à partir de quatre ingrédients : la différence visée, la variabilité, la taille de l'échantillon et le seuil $\alpha$. Après la collecte, ce sont l'estimation et son intervalle de confiance qui renseignent sur l'effet.
+:::
+
+## Portée
+
+Les calculs concernent une moyenne et des observations indépendantes. La simulation suppose une population normale. Le test $z$ suppose l'écart-type de la population connu; le test $t$ l'estime dans chaque échantillon. Pour planifier ce dernier, il faut néanmoins anticiper un écart-type plausible. Les mêmes idées s'étendent à deux groupes, à la régression ou aux tableaux de contingence, mais avec d'autres formules.
+
+## Organisation du manuel
+
+| Chapitre | Contenu | Onglet de l'application |
+|:--|:--|:--|
+| 1. Tests, décisions et erreurs | Règle de décision, erreurs de type I et II, $\alpha$ et $\beta$ | Introduction |
+| 2. La puissance et ses déterminants | Formule de la puissance, rôle de $\lambda$, de $n$, de $\sigma$, de $\alpha$ | Introduction |
+| 3. Tests $z$ et $t$ | Loi $t$ non centrale, écart entre les deux tests | Introduction |
+| 4. Explorer la puissance | Calcul pas à pas, courbes, distributions | Explorer la puissance |
+| 5. Planifier un échantillon | Taille minimale, approximation, sensibilité, pertes | Planifier un échantillon |
+| 6. Simuler des études | Études répétées, erreur Monte-Carlo, effet du filtre de significativité | Simuler des études |
+| 7. Interpréter et éviter les pièges | Puissance observée, intervalles, résultats non significatifs | — |
+| 8. Exercices de synthèse | Douze exercices corrigés | Toute l'application |
+
+: Organisation du manuel {#tbl-plan}
+
+Un glossaire, une annexe qui reproduit les calculs en R et une bibliographie complètent l'ensemble.
+
+## Comment lire chaque chapitre
+
+Chaque chapitre comprend :
+
+- un encadré **Objectifs d'apprentissage** et un encadré **Idée centrale**;
+- des figures et des tableaux produits avec le moteur de calcul de l'application, et des captures d'écran;
+- des encadrés **Dans l'application**, qui donnent le chemin exact des onglets et des contrôles;
+- un **Laboratoire** d'exercices, dont les réponses sont repliées;
+- un encadré **À retenir** et un court **quiz**.
+
+Les exercices sont étiquetés **(App)** lorsqu'ils se font dans l'application, **(Calcul)** lorsqu'ils demandent un calcul à la main, et **(Réflexion)** lorsqu'ils portent sur le raisonnement.
+
+## Le scénario « fil rouge »
+
+La plupart des exemples utilisent le scénario **Effet moyen** de l'application : $\mu_0 = 0$, $\mu_1 = 0{,}5$, $\sigma = 1$, $n = 25$, $\alpha = 0{,}05$, test $t$ bilatéral. L'effet standardisé est donc $d = 0{,}5$. La puissance vaut `r pct(fr_p)`, et il faut `r fr_nt$n` observations pour atteindre 80 %. Le scénario **Étude pilote** ($\mu_0 = 50$, $\mu_1 = 55$, $\sigma = 10$) exprime le même effet standardisé dans les unités d'un score.
+
+Tous les nombres du manuel sont calculés par le moteur de l'application lors de la compilation. Ils correspondent exactement à ce que l'on voit à l'écran avec les mêmes réglages. Les simulations utilisent la graine 42.
+
+::: {.callout-note title="Conventions"}
+Les nombres sont écrits avec la virgule décimale, comme dans l'application. On note $\Delta = \mu_1 - \mu_0$ la différence, $d = \Delta/\sigma$ l'effet standardisé et $\lambda = \Delta\sqrt n/\sigma = d\sqrt n$ le paramètre de non-centralité. Les quantiles de la loi normale sont notés $z_p$ : par exemple $z_{0{,}975} \approx 1{,}96$.
+:::

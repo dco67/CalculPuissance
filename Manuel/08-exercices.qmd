@@ -1,0 +1,121 @@
+# Exercices de synthèse
+
+```{r}
+#| include: false
+source("_common.R")
+Pw <- function(mu1, n, sigma = 1, alt = "bilateral", test = "t", mu0 = 0) puissance(mu0, mu1, sigma, n, 0.05, alt, test)
+N <- function(mu1, cible = 0.8, sigma = 1, alt = "bilateral", test = "t", mu0 = 0) taille(mu0, mu1, sigma, 0.05, cible, alt, test)$n
+pil <- do.call(puissance, PIL)
+```
+
+Ces exercices reprennent l'ensemble du manuel. Chaque solution est repliée sous l'exercice : cherchez d'abord la réponse, dans l'application ou par le calcul, avant de la déplier.
+
+Sauf indication contraire, utilisez un test $t$ bilatéral, $\alpha = 0{,}05$, $\mu_0 = 0$ et $\sigma = 1$.
+
+## Puissance et taille
+
+**Exercice 1.** Fixez $\mu_1 = 0{,}5$ et $n = 25$. Relevez la puissance et $\beta$. Formulez une interprétation en termes d'études répétées.
+
+::: {.callout-tip collapse="true" title="Solution 1"}
+Puissance : `r pct(fr_p, 2)`; $\beta$ = `r pct(1 - fr_p, 2)`. Si la vraie moyenne est 0,5 et si les hypothèses du test sont respectées, environ deux études sur trois de 25 observations rejetteraient $H_0$; une sur trois ne la rejetterait pas, bien que l'effet existe.
+:::
+
+**Exercice 2.** Pour le même effet, demandez une puissance de 80 %. Quelle est la taille minimale? Pourquoi la puissance affichée dépasse-t-elle légèrement 80 %?
+
+::: {.callout-tip collapse="true" title="Solution 2"}
+$n = `r N(0.5)`$, avec une puissance de `r pct(Pw(0.5, N(0.5)), 2)`. À $n = `r N(0.5) - 1`$, elle serait de `r pct(Pw(0.5, N(0.5) - 1), 2)`. Comme $n$ est entier, la puissance progresse par sauts : la plus petite taille qui atteint la cible la dépasse un peu.
+:::
+
+**Exercice 3.** Comparez les tailles minimales à 80 % pour $\mu_1 = 0{,}5$ puis $0{,}3$. Expliquez la différence.
+
+::: {.callout-tip collapse="true" title="Solution 3"}
+`r N(0.5)` puis `r N(0.3)`. La taille varie environ comme $1/d^2$ : $(0{,}5/0{,}3)^2 = 2{,}78$, et $`r N(0.3)`/`r N(0.5)` = `r nbm(N(0.3) / N(0.5), 2)`$. Une petite différence est plus difficile à distinguer du bruit d'échantillonnage.
+:::
+
+**Exercice 4.** À $n = 34$ et $\mu_1 = 0{,}5$, augmentez $\sigma$ de 1 à 1,2. Que devient la puissance? Qu'en conclure pour la planification?
+
+::: {.callout-tip collapse="true" title="Solution 4"}
+Elle passe de `r pct(Pw(0.5, 34), 1)` à `r pct(Pw(0.5, 34, sigma = 1.2), 1)`, car l'effet standardisé tombe de 0,5 à 0,417. Si l'écart-type anticipé était trop optimiste, l'étude n'atteindrait pas la puissance visée. Il faut donc examiner la sensibilité du calcul à $\sigma$, et planifier avec une valeur prudente. Avec $\sigma = 1{,}2$, il faudrait `r N(0.5, sigma = 1.2)` observations.
+:::
+
+## Cas particuliers
+
+**Exercice 5.** Mettez $\mu_1 = 0$. Quelle est la probabilité de rejet? Comment appelle-t-on un tel rejet?
+
+::: {.callout-tip collapse="true" title="Solution 5"}
+`r pct(Pw(0, 25))`, soit exactement $\alpha$. Comme $H_0$ est vraie, chaque rejet est une erreur de première espèce.
+:::
+
+**Exercice 6.** Choisissez une alternative unilatérale à droite et $\mu_1 = -0{,}5$. Comparez les probabilités de rejet pour $n = 25$ et $n = 100$. Pourquoi la taille n'améliore-t-elle pas la détection?
+
+::: {.callout-tip collapse="true" title="Solution 6"}
+À $n = 25$ : `r fmt_prob(Pw(-0.5, 25, alt = "droite"))`; à $n = 100$ : `r fmt_prob(Pw(-0.5, 100, alt = "droite"))`. Le test à droite ne rejette que pour de grandes valeurs positives de la statistique, alors que l'effet est négatif. Plus $n$ augmente, plus la statistique s'éloigne vers la gauche, loin de la région de rejet. La direction d'un test unilatéral doit être fixée avant de voir les données, et seulement si un effet dans l'autre direction n'aurait aucun intérêt.
+:::
+
+**Exercice 7.** Avec les réglages de l'exercice 1, simulez 1 000 études, puis recommencez avec une autre graine. Les proportions sont-elles égales? Pourquoi?
+
+::: {.callout-tip collapse="true" title="Solution 7"}
+Non. Chaque graine produit une autre série d'études aléatoires. Les proportions fluctuent autour de `r pct(fr_p)`, avec une erreur type Monte-Carlo d'environ `r nb(100 * erreur_mc(fr_p, 1000), 2)` point. Avec la même graine, on retrouverait exactement la même proportion.
+:::
+
+## Interprétation
+
+**Exercice 8.** Une étude donne $p = 0{,}08$ et un intervalle de confiance qui couvre des effets à la fois négligeables et importants. Peut-on conclure à l'absence d'effet? Que faut-il examiner?
+
+::: {.callout-tip collapse="true" title="Solution 8"}
+Non. Le résultat est non concluant (cas C du chapitre 7). Il faut examiner l'estimation, la largeur de l'intervalle et sa position par rapport à la plus petite différence pertinente. Pour conclure qu'un effet est négligeable, il faudrait un intervalle qui exclut les différences importantes, idéalement un test d'équivalence planifié.
+:::
+
+**Exercice 9.** Une étude nécessite 90 observations analysables. Si 15 % des personnes recrutées risquent d'être perdues, combien faut-il en recruter selon un ajustement simple? Quelles limites cet ajustement présente-t-il?
+
+::: {.callout-tip collapse="true" title="Solution 9"}
+$90/0{,}85 = 105{,}88$, soit **`r recrutement(90, 0.15)` personnes**. L'ajustement suppose que le taux de pertes est connu. Il ne corrige ni un biais lié à des pertes sélectives, ni une dépendance entre observations.
+:::
+
+**Exercice 10.** Un chercheur porte le nombre d'études simulées de 1 000 à 10 000 sans changer $n$. La puissance théorique change-t-elle? Que devient la fluctuation de la proportion simulée?
+
+::: {.callout-tip collapse="true" title="Solution 10"}
+La puissance ne change pas : chaque étude garde le même protocole. L'erreur type Monte-Carlo est divisée par $\sqrt{10} \approx 3{,}16$ : de `r nb(100 * erreur_mc(fr_p, 1000), 2)` à `r nb(100 * erreur_mc(fr_p, 10000), 2)` point pour le scénario de l'exercice 1.
+:::
+
+**Exercice 11.** Dans un test bilatéral, pourquoi additionne-t-on les probabilités de rejet dans les deux queues sous $\mu_1$?
+
+::: {.callout-tip collapse="true" title="Solution 11"}
+Le test bilatéral rejette si la statistique est assez négative **ou** assez positive. Ces deux événements sont disjoints : la probabilité de rejet est la somme de leurs probabilités. Pour l'exercice 1, la queue opposée (à gauche) ne contribue que pour `r fmt_prob(detail_calcul(0, 0.5, 1, 25, 0.05, "bilateral", "t")$queues[["gauche"]])`.
+:::
+
+**Exercice 12.** Un résultat significatif présente un effet estimé très faible, avec un intervalle de confiance étroit. Pourquoi la significativité ne suffit-elle pas pour juger de son importance?
+
+::: {.callout-tip collapse="true" title="Solution 12"}
+La significativité indique seulement que les données sont peu compatibles avec $\mu = \mu_0$. Avec une grande taille, un effet minuscule devient significatif (cas B du chapitre 7). L'importance dépend de la grandeur de l'effet, de sa précision, du contexte et des conséquences pratiques.
+:::
+
+## Problèmes intégrateurs
+
+**Exercice 13.** Choisissez le scénario **Étude pilote** ($\mu_0 = 50$, $\mu_1 = 55$, $\sigma = 10$, $n = 30$).
+
+a) Quelle est la puissance avec 30 observations?
+b) Quelle taille faut-il pour 90 %?
+c) Avec 10 % de pertes, combien faut-il recruter?
+
+::: {.callout-tip collapse="true" title="Solution 13"}
+a) `r pct(pil)` ($d = 0{,}5$).
+b) `r N(55, 0.9, sigma = 10, mu0 = 50)` observations.
+c) `r recrutement(N(55, 0.9, sigma = 10, mu0 = 50), 0.10)` personnes.
+:::
+
+**Exercice 14.** Des participants sont mesurés avant et après une intervention. On veut détecter une amélioration moyenne de 2 points. L'écart-type des mesures est de 10 points, mais celui des **différences** après − avant est de 4 points.
+
+a) Quelle taille faut-il pour 80 % de puissance avec un test $t$ apparié?
+b) Quelle taille obtiendrait-on en utilisant par erreur l'écart-type des mesures?
+
+::: {.callout-tip collapse="true" title="Solution 14"}
+a) Le test apparié est un test $t$ à un échantillon sur les différences : $\mu_0 = 0$, $\mu_1 = 2$, $\sigma = 4$, soit $d = 0{,}5$. Il faut **`r N(2, sigma = 4)` participants**.
+b) Avec $\sigma = 10$ ($d = 0{,}2$), on obtiendrait `r N(2, sigma = 10)` : une surestimation considérable. Le plan apparié est efficace parce que chaque personne sert de sa propre référence.
+:::
+
+**Exercice 15.** Pour $d = 0{,}5$ et 80 % de puissance, comparez les tailles des tests bilatéral et unilatéral à droite. Dans quelles conditions le test unilatéral est-il justifié?
+
+::: {.callout-tip collapse="true" title="Solution 15"}
+Bilatéral : `r N(0.5)`; unilatéral : `r N(0.5, alt = "droite")`. Le test unilatéral demande moins d'observations parce que tout $\alpha$ est placé dans une seule queue. Il n'est justifié que si la direction est fixée avant la collecte et si un effet dans l'autre direction serait sans intérêt ou traité de la même façon qu'une absence d'effet. Choisir la direction après avoir vu les données double en pratique le risque de première espèce.
+:::

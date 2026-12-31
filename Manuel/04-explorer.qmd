@@ -1,0 +1,165 @@
+# Explorer la puissance dans l'application
+
+```{r}
+#| include: false
+source("_common.R")
+dc <- do.call(detail_calcul, FR)
+dz <- do.call(detail_calcul, modifyList(FR, list(test = "z")))
+dp <- do.call(detail_calcul, PIL)
+xb <- 0 + qnorm(c(0.025, 0.975)) * 0.2
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez capable :
+
+- de régler un scénario dans la barre latérale;
+- de suivre le **calcul pas à pas** de la puissance affiché par l'application;
+- de lire une courbe de puissance et d'en tirer l'effet d'un paramètre;
+- de lire le graphique des distributions sous $H_0$ et sous $\mu_1$, en unités de la statistique ou de la moyenne.
+:::
+
+::: {.callout-important title="Idée centrale"}
+L'onglet **Explorer la puissance** montre la même puissance de trois façons : par un **calcul** en cinq étapes, par une **courbe** qui la fait varier selon un paramètre, et par des **aires** sous deux distributions. Passer de l'une à l'autre est la meilleure façon de comprendre d'où vient le nombre.
+:::
+
+![L'onglet Explorer la puissance avec le scénario par défaut](images/app-explorer.png){#fig-app-explorer width="100%"}
+
+## Régler le scénario
+
+La barre latérale de **Explorer et planifier** (@fig-app-barre) est commune aux trois sous-onglets : Explorer, Planifier et Simuler.
+
+- **Scénario de départ** charge des valeurs toutes prêtes : *Petit effet* ($d = 0{,}2$), *Effet moyen* ($d = 0{,}5$) ou *Étude pilote* (50, 55, $\sigma = 10$, $n = 30$). Il remet aussi l'alternative en bilatéral et $\alpha$ à 0,05.
+- **Hypothèse alternative** : bilatérale, unilatérale à droite ou à gauche.
+- **Moyenne H₀ (μ₀)**, **Moyenne H₁ (μ₁)**, **Écart-type σ** et **Taille actuelle (n)**, entre 2 et 1 000 000.
+- **Seuil α** : 0,10, 0,05, 0,01 ou 0,001.
+- **σ connu** : cochée, test $z$; décochée, test $t$.
+
+![La barre latérale](images/app-barre.png){#fig-app-barre width="38%"}
+
+Les valeurs invalides ($\sigma \le 0$, $n$ non entier ou inférieur à 2) sont signalées par un message à la place des résultats.
+
+## Le résumé et le calcul pas à pas
+
+En haut de l'onglet, le résumé donne la puissance et $\beta$, puis la différence, l'effet standardisé et $n$. Si $\mu_1$ est du mauvais côté d'un test unilatéral, une alerte orange le signale.
+
+Sous le résumé, le bloc **Le calcul pas à pas** décompose le calcul en cinq étapes (@fig-app-calcul). Pour le scénario fil rouge :
+
+![Le résumé et le calcul pas à pas (test t, d = 0,5, n = 25)](images/app-resume-calcul.png){#fig-app-calcul width="100%"}
+
+| Étape | Ce qu'on calcule | Valeur |
+|:--|:--|:--|
+| 1. Erreur type de $\bar x$ | $\sigma/\sqrt n = 1/\sqrt{25}$ | `r nb(dc$et, 4)` |
+| 2. Non-centralité | $\lambda = \Delta/(\sigma/\sqrt n) = 0{,}5/0{,}2$ | `r nb(dc$lambda)` |
+| 3. Loi sous $H_0$ | $t$ à `r dc$df` dl; on rejette si $\lvert t\rvert >$ `r nb(dc$seuils[2])` | — |
+| 4. Loi sous $\mu_1$ | $t$ non centrale, `r dc$df` dl, $\lambda$ = `r nb(dc$lambda)` | — |
+| 5. Puissance | $P(t < -`r nbm(dc$seuils[2])`) + P(t > `r nbm(dc$seuils[2])`)$ sous $\mu_1$ | `r gsub(" ", " ", fmt_prob(dc$queues[["gauche"]]))` + `r nb(dc$queues[["droite"]], 4)` = **`r nb(dc$puissance, 4)`** |
+
+: Le calcul pas à pas, scénario fil rouge {#tbl-pas-a-pas}
+
+La dernière étape montre les **deux queues** du test bilatéral. La queue du côté de l'effet porte presque toute la puissance. La queue opposée est minuscule : un rejet de ce côté conclurait d'ailleurs à une diminution, dans le mauvais sens. Avec le test $z$ (case **σ connu** cochée), les étapes sont les mêmes, avec la loi normale : le seuil devient `r nb(dz$seuils[2])` et la puissance `r nb(dz$puissance, 4)`.
+
+Le scénario **Étude pilote** montre que seules comptent les grandeurs relatives : avec $\Delta = 5$, $\sigma = 10$ et $n = 30$, l'erreur type vaut `r nb(dp$et, 4)` et $\lambda$ = `r nb(dp$lambda)`. La puissance est `r pct(dp$puissance)` (@fig-app-pilote).
+
+![Le calcul pas à pas pour le scénario Étude pilote](images/app-pilote-calcul.png){#fig-app-pilote width="100%"}
+
+## La courbe de puissance
+
+Le menu **Faire varier** choisit le paramètre de l'axe horizontal : la taille $n$, la différence $\mu_1 - \mu_0$, le seuil $\alpha$ ou l'écart-type $\sigma$. Les autres paramètres restent fixés à leurs valeurs de la barre latérale. Le point rouge est le scénario courant; les lignes grises pointillées le rattachent aux axes. Une ligne rouge pointillée marque le niveau $\alpha$.
+
+![Courbe de puissance selon n (test t, d = 0,5)](images/app-courbe-n.png){#fig-app-courbe-n width="70%"}
+
+Sous la courbe, un court texte rappelle la puissance courante et ce que montre la courbe. Quatre lectures sont à retenir.
+
+- **Selon $n$** (@fig-app-courbe-n) : la puissance part de près de $\alpha$ pour un très petit échantillon et croît vers 1, de plus en plus lentement.
+- **Selon la différence, en bilatéral** (@fig-app-delta-bil) : la courbe est un « V » arrondi, minimal et égal à $\alpha$ en zéro, symétrique.
+- **Selon la différence, en unilatéral à droite** (@fig-app-delta-droite) : la courbe est une « S ». Elle monte vers 1 pour les différences positives, et descend sous $\alpha$ vers 0 pour les différences négatives.
+- **Selon $\sigma$** : la puissance décroît quand $\sigma$ augmente, puisque $\lambda = \Delta\sqrt n/\sigma$ diminue.
+
+![Courbe selon la différence, test bilatéral](images/app-courbe-delta-bil.png){#fig-app-delta-bil width="70%"}
+
+![Courbe selon la différence, test unilatéral à droite](images/app-courbe-delta-droite.png){#fig-app-delta-droite width="70%"}
+
+## Les distributions sous $H_0$ et sous $\mu_1$
+
+Le second graphique superpose deux distributions de la **statistique du test** (et non des observations) :
+
+- en rouge, sa distribution **sous $H_0$**;
+- en bleu, sa distribution **sous la moyenne $\mu_1$**.
+
+Les lignes pointillées verticales sont les seuils critiques. Trois aires colorées se lisent séparément (@fig-app-densites) :
+
+- **rouge** : l'aire de la courbe rouge dans la région de rejet, soit $\alpha$;
+- **vert** : l'aire de la courbe bleue dans la région de rejet, soit la puissance;
+- **bleu clair** : l'aire de la courbe bleue entre les seuils, soit $\beta$.
+
+![Distributions de la statistique t sous H₀ et sous μ₁ (d = 0,5, n = 25)](images/app-densites-t.png){#fig-app-densites width="70%"}
+
+Les aires verte et bleue totalisent 1 : elles appartiennent à la même distribution. On ne doit pas leur ajouter l'aire rouge, qui appartient à l'autre distribution. Le texte sous le graphique donne la règle de rejet en chiffres et la valeur des trois aires.
+
+Pour voir le rôle de la taille, augmentez $n$ : la distribution sous $\mu_1$ s'éloigne de celle sous $H_0$ (son centre est près de $\lambda = d\sqrt n$), et l'aire verte grandit. Pour le test $t$, la forme des deux courbes dépend aussi des degrés de liberté.
+
+### En unités de la moyenne
+
+Le bouton **Moyenne de l'échantillon x̄ (test z)** redessine le graphique dans les unités de la mesure (@fig-app-moyenne). Sous $H_0$, $\bar X$ suit une loi normale centrée sur $\mu_0$; sous $\mu_1$, une loi normale centrée sur $\mu_1$, avec le même écart-type $\sigma/\sqrt n$. Les seuils deviennent $\mu_0 \pm z_{1-\alpha/2}\,\sigma/\sqrt n$. Pour le scénario fil rouge en test $z$ : on rejette si $\bar x <$ `r nb(xb[1])` ou $\bar x >$ `r nb(xb[2])`.
+
+![Les mêmes distributions en unités de la moyenne x̄ (test z)](images/app-densites-moyenne.png){#fig-app-moyenne width="70%"}
+
+Cette vue relie directement la puissance à une question concrète : *quelle est la probabilité qu'une moyenne d'échantillon tirée autour de 0,5 dépasse 0,392?* Elle n'est proposée que pour le test $z$. Pour le test $t$, le seuil en unités de $\bar x$ dépend de l'écart-type $S$ de chaque échantillon : il n'existe pas de seuil unique à tracer, et l'application l'explique dans un message.
+
+## Le cas de l'effet opposé
+
+Choisissez **Unilatérale à droite** et $\mu_1 = -0{,}5$ (@fig-app-oppose). L'alerte orange s'affiche, et le calcul pas à pas donne une puissance infime, `r gsub(" ", " ", fmt_prob(puissance(0, -0.5, 1, 25, 0.05, "droite", "t")))`. Sur le graphique, la distribution sous $\mu_1$ s'est déplacée **loin** de l'unique région de rejet, à droite. La courbe selon $n$ descend vers 0 : plus l'échantillon est grand, plus la statistique est négative, et moins elle a de chances de dépasser le seuil de droite.
+
+![Effet opposé à la direction du test : la distribution sous μ₁ s'éloigne de la région de rejet](images/app-oppose.png){#fig-app-oppose width="100%"}
+
+::: {.callout-tip title="Parcours guidé"}
+1. Chargez **Effet moyen** (test $t$ bilatéral, $d = 0{,}5$, $n = 25$). Lisez la puissance et le calcul pas à pas.
+2. Faites varier $n$, puis portez la taille actuelle à 50. Comparez le point, les aires et $\lambda$.
+3. Revenez à 25 et choisissez une alternative à droite. La puissance augmente : pourquoi?
+4. Remplacez $\mu_1 = 0{,}5$ par $\mu_1 = -0{,}5$. Expliquez pourquoi la puissance s'effondre et pourquoi augmenter $n$ n'y change rien.
+5. Revenez en bilatéral, cochez **σ connu** et passez à l'échelle de la moyenne. Retrouvez les seuils ±0,392.
+:::
+
+::: {.callout-warning title="Erreurs fréquentes"}
+- Lire les courbes du graphique des densités comme des distributions d'observations : ce sont des distributions de la statistique (ou de la moyenne).
+- Additionner les aires rouge, verte et bleue.
+- Oublier que la courbe de puissance ne fait varier qu'un paramètre à la fois.
+:::
+
+## Laboratoire
+
+1. **(App)** Avec le scénario fil rouge, relevez $\lambda$ et la puissance pour $n$ = 25, 50 et 100. Par quel facteur $\lambda$ est-il multiplié quand $n$ est multiplié par 4?
+2. **(App)** Passez $\alpha$ de 0,05 à 0,01. Que deviennent le seuil critique et la puissance? Où le voit-on sur le graphique des densités?
+3. **(App)** Avec $\mu_1 = 0$, que valent la puissance et l'aire verte? Comment les interpréter?
+4. **(Réflexion)** Pourquoi l'application ne trace-t-elle pas les distributions de $\bar x$ pour le test $t$?
+
+::: {.callout-tip collapse="true" title="Réponses du laboratoire"}
+1. $\lambda$ = 2,5, `r nb(0.5 * sqrt(50))` et 5; puissance `r pct(fr_p)`, `r pct(puissance(0, 0.5, 1, 50, 0.05, "bilateral", "t"))` et `r pct(puissance(0, 0.5, 1, 100, 0.05, "bilateral", "t"))`. Multiplier $n$ par 4 multiplie $\lambda$ par 2.
+2. Le seuil passe de `r nb(qt(0.975, 24))` à `r nb(qt(0.995, 24))` : les lignes pointillées s'écartent, l'aire rouge rétrécit, et l'aire verte aussi. La puissance tombe à `r pct(puissance(0, 0.5, 1, 25, 0.01, "bilateral", "t"))`.
+3. La puissance vaut $\alpha$ = 5 % : les deux distributions sont confondues, et l'aire verte coïncide avec l'aire rouge. Ces rejets seraient des erreurs de type I.
+4. Parce que le test $t$ rejette selon $T = (\bar x - \mu_0)/(S/\sqrt n)$ : le seuil en unités de $\bar x$ vaut $\mu_0 \pm t_{1-\alpha/2}\,S/\sqrt n$ et change avec $S$ d'un échantillon à l'autre.
+:::
+
+::: {.callout-important title="À retenir"}
+- Le calcul pas à pas suit toujours le même chemin : erreur type → $\lambda$ → seuils → loi sous $\mu_1$ → aires au-delà des seuils.
+- La courbe de puissance isole l'effet d'un paramètre; le point rouge est le scénario courant.
+- Dans le graphique des densités : rouge = $\alpha$ (sous $H_0$), vert = puissance et bleu = $\beta$ (sous $\mu_1$).
+:::
+
+## Quiz
+
+1. Dans le graphique des densités, l'aire verte est :
+   a) $\alpha$; b) la puissance; c) $\beta$.
+2. La courbe selon la différence, en bilatéral, est minimale :
+   a) en $\Delta = 0$, où elle vaut $\alpha$; b) en $\Delta = 0$, où elle vaut 0.
+3. L'échelle de la moyenne n'est proposée que pour :
+   a) le test $t$; b) le test $z$.
+4. Multiplier $n$ par 4 multiplie $\lambda$ par :
+   a) 2; b) 4; c) 16.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.**
+2. **a.**
+3. **b.**
+4. **a.**
+:::
